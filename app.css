@@ -1,9 +1,12 @@
 :root{
   --bg:#0a1416; --bg2:#0e1a1c; --card:#121f21; --card2:#16272a; --ink:#e9f2f0; --muted:#8ba5a3;
-  --line:#213436; --brand:#2dd4bf; --brand2:#14b8a6;
+  --line:#213436;
+  /* accent: amber replaces the old green accent everywhere */
+  --brand:#f5b942; --brand2:#e2a12a; --onBrand:#2a1c02;
+  /* green is a status colour only: a metric at 90% or above */
   --good:#34d399; --goodSoft:rgba(52,211,153,.14);
   --bad:#f87171; --badSoft:rgba(248,113,113,.14);
-  --gyn:#2dd4bf; --gynSoft:rgba(45,212,191,.14);
+  --gyn:#f5b942; --gynSoft:rgba(245,185,66,.15);
   --derm:#a78bfa; --dermSoft:rgba(167,139,250,.16);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.28);
 }
@@ -12,7 +15,7 @@
 html,body{margin:0;padding:0}
 body{
   background:var(--bg); color:var(--ink);
-  font-family:-apple-system,BlinkMacSystemFont,"SF Arabic","Segoe UI",Tahoma,"Noto Naskh Arabic",Arial,sans-serif;
+  font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Tahoma,Arial,sans-serif;
   font-size:16px; line-height:1.5;
   padding-bottom:calc(78px + env(safe-area-inset-bottom));
 }
@@ -30,9 +33,9 @@ body{
 main{padding:14px 14px 8px}
 .card{background:var(--card); border-radius:16px; padding:14px; box-shadow:var(--shadow); margin-bottom:12px; border:1px solid var(--line)}
 .card h2{margin:0 0 10px; font-size:15px; font-weight:700; color:var(--ink)}
-.sectionTitle{display:flex; align-items:center; gap:8px; margin:18px 2px 8px; font-size:13px; font-weight:800; letter-spacing:.3px; color:var(--muted); text-transform:uppercase}
+.sectionTitle{display:flex; align-items:center; gap:8px; margin:18px 2px 8px; font-size:12px; font-weight:800; letter-spacing:.4px; color:var(--muted); text-transform:uppercase}
 .sectionTitle:first-child{margin-top:4px}
-.sectionTitle i{display:block; width:8px; height:8px; border-radius:99px; background:var(--brand)}
+.sectionTitle i{display:block; width:8px; height:8px; border-radius:99px; background:var(--brand); flex:0 0 auto}
 .sectionTitle.alt i{background:var(--derm)}
 .big{display:flex; align-items:baseline; gap:8px}
 .bigNum{font-size:44px; font-weight:800; letter-spacing:-1.5px; line-height:1.05; color:var(--brand)}
@@ -48,19 +51,20 @@ main{padding:14px 14px 8px}
 .mini .bar{height:7px; margin-top:8px}
 .chips{display:flex; flex-wrap:wrap; gap:8px; margin-bottom:10px}
 .chip{display:inline-flex; align-items:center; gap:6px; padding:8px 12px; border-radius:99px; background:var(--card2); border:1px solid var(--line); font-size:13px; font-weight:700; color:var(--ink); font-family:inherit}
-.chip.on{background:var(--brand); border-color:var(--brand); color:#04211f}
+.chip.on{background:var(--brand); border-color:var(--brand); color:var(--onBrand)}
 .chip.on.bad{background:var(--bad); border-color:var(--bad); color:#2a0808}
-.chip.on.good{background:var(--good); border-color:var(--good); color:#04211f}
 .search{width:100%; padding:12px 14px; border-radius:14px; border:1px solid var(--line); background:var(--card); font:inherit; color:var(--ink); margin-bottom:12px}
-.search::placeholder{color:#6f8a88}
+.search::placeholder{color:#7a8c8a}
 .row{display:flex; align-items:center; gap:10px; padding:12px 0; border-bottom:1px solid var(--line)}
 .row:last-child{border-bottom:0}
 .row .grow{flex:1; min-width:0}
-.row .nm{font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.row .nm{font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left}
+.sheet h3{text-align:left}
 .row .sub{font-size:12px; color:var(--muted); margin-top:2px}
-.row.st-ok{border-inline-start:4px solid var(--good); padding-inline-start:10px}
+/* visited / not visited stays readable: amber vs red, green is never used here */
+.row.st-ok{border-inline-start:4px solid var(--brand); padding-inline-start:10px}
 .row.st-none{border-inline-start:4px solid var(--bad); padding-inline-start:10px}
-.row.st-ok .nm{color:#c8f7e3}
+.row.st-ok .nm{color:#fbe3b6}
 .row.st-none .nm{color:#ffd9d9}
 .tag{font-size:11px; font-weight:700; padding:2px 7px; border-radius:99px; background:var(--gynSoft); color:var(--gyn)}
 .tag.derm{background:var(--dermSoft); color:var(--derm)}
@@ -90,7 +94,7 @@ button.pill{cursor:pointer}
 @keyframes up{from{transform:translateY(14px);opacity:.6}to{transform:none;opacity:1}}
 .sheet h3{margin:2px 0 12px; font-size:18px}
 .sheet .card{margin-bottom:10px}
-.btn{display:block; width:100%; padding:13px; border-radius:14px; border:0; background:var(--brand); color:#04211f; font:inherit; font-weight:800; font-size:15px}
+.btn{display:block; width:100%; padding:13px; border-radius:14px; border:0; background:var(--brand); color:var(--onBrand); font:inherit; font-weight:800; font-size:15px}
 .btn.ghost{background:var(--card); color:var(--brand); border:1px solid var(--line)}
 .btn.danger{background:var(--badSoft); color:#fca5a5; border:1px solid rgba(248,113,113,.35)}
 .btn.small{padding:9px 12px; width:auto; font-size:13px; border-radius:11px; display:inline-block}
@@ -109,7 +113,7 @@ button.pill{cursor:pointer}
 .empty{text-align:center; color:var(--muted); padding:28px 10px; font-size:14px}
 .toast{
   position:fixed; bottom:calc(96px + env(safe-area-inset-bottom)); left:12px; right:12px; z-index:60;
-  background:#16302e; color:#eafaf7; border:1px solid #24514c; border-radius:14px; padding:12px 14px;
+  background:#241d0d; color:#fdf4e0; border:1px solid #4c3c15; border-radius:14px; padding:12px 14px;
   display:flex; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:14px; max-width:536px; margin:0 auto;
 }
 .toast span{flex:1}
@@ -117,7 +121,7 @@ button.pill{cursor:pointer}
 .hint{font-size:12px; color:var(--muted); margin:6px 0 0}
 .ring{display:flex; align-items:center; gap:14px}
 .ring svg{flex:0 0 auto}
-.note{background:rgba(45,212,191,.08); border:1px solid rgba(45,212,191,.22); color:#a7e8df; font-size:12px; border-radius:10px; padding:8px 10px; margin-top:10px}
+.note{background:rgba(245,185,66,.08); border:1px solid rgba(245,185,66,.24); color:#f7dfae; font-size:12px; border-radius:10px; padding:8px 10px; margin-top:10px}
 .legend{display:flex; gap:14px; margin-top:10px; font-size:12px; color:var(--muted)}
 .legend span{display:flex; align-items:center; gap:6px}
 .legend i{width:10px;height:10px;border-radius:3px;display:block}
