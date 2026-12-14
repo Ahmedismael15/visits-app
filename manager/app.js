@@ -155,6 +155,7 @@
     var team = loadTeam();
     team.setupDone = true;
     saveTeam(team);
+    try { if (location.hash) history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
   }
 
   function openRoster() {
@@ -380,7 +381,6 @@
     try {
       var mm = (location.hash || '').match(/^#r=(.+)$/);
       if (mm) pre = (JSON.parse(b64urlDecode(mm[1])) || []).join('\n');
-      if (pre) history.replaceState(null, '', location.pathname + location.search);
     } catch (e) { pre = ''; }
     openSetup(pre);
   }
