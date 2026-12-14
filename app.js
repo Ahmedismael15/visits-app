@@ -12,10 +12,10 @@
   function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function monthLabel(m) { var p = m.split('-'); return MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
-  function specLabel(s) { return s === 'gyn' ? 'Gyn' : 'Derm'; }
+  function specLabel(s) { return s === 'gyn' ? 'Gyna' : 'Derma'; }
   function specFromRaw(s) { var t = String(s || '').toLowerCase(); if (t.indexOf('gyn') >= 0 || t.indexOf('نس') >= 0) return 'gyn'; return 'derm'; }
 
-  // colour rules: amber is the accent, green means "this metric is at 90% or above"
+  // colour rules: light blue is the accent, green means "this metric is at 90% or above"
   function mcolor(p) { return p >= GOAL ? 'var(--good)' : 'var(--brand)'; }
   function barFill(p) { var w = Math.min(100, Math.max(0, p)); return 'width:' + w + '%;' + (p >= GOAL ? 'background:var(--good)' : ''); }
 
@@ -92,7 +92,7 @@
       '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors visited</div></div></div>' +
       '<div class="legend"><span><i style="background:var(--brand)"></i>Visited</span><span><i style="background:var(--bad)"></i>Not visited (' + (s.doctors - s.visited) + ')</span></div></div>';
     html += '<div class="sectionTitle alt"><i></i>By speciality</div>';
-    html += '<div class="grid2">' + mini('Gyn', s.gyn) + mini('Derm', s.derm) + '</div>';
+    html += '<div class="grid2">' + mini('Gyna', s.gyn) + mini('Derma', s.derm) + '</div>';
     html += '<div class="card"><h2>Recent visits</h2>';
     if (!recent.length) html += '<div class="empty">No visits logged this month</div>';
     else recent.forEach(function (v) {
@@ -123,7 +123,7 @@
       return a.name.localeCompare(b.name, 'ar');
     });
     var html = '<input class="search" id="lSearch" placeholder="Search doctors…" value="' + esc(state.lQuery) + '">';
-    html += '<div class="hint" style="margin:0 0 8px">Tap ＋ Log to count today\'s visit in one tap. Amber = visited, red = not visited yet.</div>';
+    html += '<div class="hint" style="margin:0 0 8px">Tap ＋ Log to count today\'s visit in one tap. Blue = visited, red = not visited yet.</div>';
     html += '<div class="listCard">';
     if (!list.length) html += '<div class="empty">No doctors</div>';
     else list.forEach(function (d) { html += doctorRow(d, map, 'log'); });
@@ -166,9 +166,9 @@
       '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors</div></div></div>' +
       '<div class="statRow"><span>Visited</span><b style="color:var(--brand)">' + s.visited + '</b></div>' +
       '<div class="statRow"><span>Not visited</span><b style="color:var(--bad)">' + (s.doctors - s.visited) + '</b></div></div>';
-    html += '<div class="grid2"><div class="mini"><div class="t">Gyn</div><div class="v">' + s.gyn.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.gyn.docs + '</span></div>' +
+    html += '<div class="grid2"><div class="mini"><div class="t">Gyna</div><div class="v">' + s.gyn.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.gyn.docs + '</span></div>' +
       '<div class="bar"><i style="' + barFill(gynCov) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(gynCov) + '">' + gynCov + '%</b> coverage</div></div>' +
-      '<div class="mini"><div class="t">Derm</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
+      '<div class="mini"><div class="t">Derma</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
       '<div class="bar"><i style="' + barFill(dermCov) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(dermCov) + '">' + dermCov + '%</b> coverage</div></div></div>';
     html += '<div class="sectionTitle alt"><i></i>Frequency — how many times you visited</div>';
     html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.pct) + '">' + s.done + '</div>' +
@@ -177,7 +177,7 @@
       '<div class="statRow"><span>Monthly target</span><b>' + s.target + '</b></div>' +
       '<div class="statRow"><span>Remaining</span><b>' + s.remaining + ' visits</b></div>' +
       '<div class="statRow"><span>Average visits per visited doctor</span><b>' + (s.visited ? (s.done / s.visited).toFixed(1) : '0') + '</b></div></div>';
-    html += '<div class="grid2">' + mini('Gyn', s.gyn) + mini('Derm', s.derm) + '</div>';
+    html += '<div class="grid2">' + mini('Gyna', s.gyn) + mini('Derma', s.derm) + '</div>';
     html += '<div class="card"><h2>Frequency vs each doctor\'s target</h2>';
     var sorted = state.doctors.slice().sort(function (a, b) {
       var pa = a.target ? (map[a.id] || 0) / a.target : 1, pb = b.target ? (map[b.id] || 0) / b.target : 1;
@@ -224,7 +224,7 @@
       '<button class="btn" data-act="log" data-id="' + d.id + '" style="margin-top:12px">＋ Log today\'s visit</button></div>';
     html += '<div class="card"><h2>Edit details</h2>' +
       '<div class="field"><label>Name</label><input id="edName" dir="auto" value="' + esc(d.name) + '"></div>' +
-      '<div class="inline"><div class="field"><label>Speciality</label><select id="edSpec"><option value="gyn"' + (d.speciality === 'gyn' ? ' selected' : '') + '>Gyn</option><option value="derm"' + (d.speciality === 'derm' ? ' selected' : '') + '>Derm</option></select></div>' +
+      '<div class="inline"><div class="field"><label>Speciality</label><select id="edSpec"><option value="gyn"' + (d.speciality === 'gyn' ? ' selected' : '') + '>Gyna</option><option value="derm"' + (d.speciality === 'derm' ? ' selected' : '') + '>Derma</option></select></div>' +
       '<div class="field"><label>Monthly target</label><input id="edTarget" type="number" min="0" step="1" inputmode="numeric" value="' + d.target + '"></div></div>' +
       '<button class="btn ghost" data-act="saveDoctor" data-id="' + d.id + '">Save changes</button></div>';
     html += '<div class="card"><h2>Visits (' + hist.length + ')</h2>';
@@ -242,7 +242,7 @@
   function openAddDoctor() {
     openSheet('<h3>Add doctor</h3><div class="card">' +
       '<div class="field"><label>Name</label><input id="nName" dir="auto" placeholder="Doctor or clinic name"></div>' +
-      '<div class="inline"><div class="field"><label>Speciality</label><select id="nSpec"><option value="gyn">Gyn</option><option value="derm">Derm</option></select></div>' +
+      '<div class="inline"><div class="field"><label>Speciality</label><select id="nSpec"><option value="gyn">Gyna</option><option value="derm">Derma</option></select></div>' +
       '<div class="field"><label>Monthly target</label><input id="nTarget" type="number" min="1" step="1" inputmode="numeric" value="1"></div></div>' +
       '<button class="btn" data-act="createDoctor">Add</button></div>' +
       '<button class="btn ghost" data-act="closeSheet">Cancel</button>');
