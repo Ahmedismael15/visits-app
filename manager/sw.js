@@ -1,14 +1,15 @@
-var CACHE = 'kpis-manager-v1';
+var CACHE = 'kpis-manager-v2';
 var ASSETS = [
   './',
   './index.html',
-  './manager.css?v=1',
-  './app.js?v=1',
+  './manager.css?v=2',
+  './app.js?v=2',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
   './icon-maskable-512.png',
-  './apple-touch-icon.png'
+  './apple-touch-icon.png',
+  '../xlsx.full.min.js'
 ];
 
 self.addEventListener('install', function (e) {

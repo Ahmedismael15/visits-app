@@ -55,6 +55,83 @@
     };
   }
 
+  // names arrive from codes and from a roster, spelled differently: compare them loosely
+  function normName(v) {
+    var t = String(v || '').toLowerCase().trim();
+    t = t.replace(/^(dr|doctor|د|دكتور|الدكتور)[ .]*/i, '');
+    t = t.replace(/[\u064B-\u0652\u0640]/g, '');
+    t = t.replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+    t = t.replace(/[_.\-،,()\[\]]/g, ' ');
+    return t.replace(/\s+/g, ' ').trim();
+  }
+  function findRepKey(team, name) {
+    var n = normName(name);
+    if (!n) return null;
+    var keys = Object.keys(team.reps);
+    for (var i = 0; i < keys.length; i++) {
+      if (normName(team.reps[keys[i]].name) === n) return keys[i];
+    }
+    var part = keys.filter(function (k) {
+      var a = normName(team.reps[k].name);
+      return a && (a.indexOf(n) >= 0 || n.indexOf(a) >= 0);
+    });
+    return part.length === 1 ? part[0] : null;
+  }
+  function addRosterNames(names) {
+    var team = loadTeam(), added = 0;
+    names.forEach(function (raw) {
+      var name = String(raw || '').trim();
+      if (!name) return;
+      if (findRepKey(team, name)) return;
+      var key = normName(name) || name.toLowerCase();
+      if (team.reps[key]) return;
+      team.reps[key] = { name: name, m: '', t: 0, d: [] };
+      added++;
+    });
+    saveTeam(team);
+    closeSheet();
+    render();
+    toast(added ? 'Roster: ' + added + ' added' : 'Roster: everyone is already listed');
+  }
+  function namesFromGrid(grid) {
+    var out = [];
+    grid.forEach(function (row) {
+      var cells = (row || []).map(function (c) { return String(c == null ? '' : c).trim(); }).filter(function (c) { return c !== ''; });
+      if (!cells.length) return;
+      var first = cells[0];
+      if (/^(name|names|rep|reps|rep name|employee|employees|doctor|الاسم|اسم|المندوب|اسم المندوب|الموظف)$/i.test(first)) return;
+      if (/^\d+$/.test(first) && cells[1]) { out.push(cells[1]); return; }
+      out.push(first);
+    });
+    return out;
+  }
+  function openRoster() {
+    var team = loadTeam();
+    var listed = Object.keys(team.reps).length;
+    openSheet('<h3>Roster</h3>' +
+      '<div class="card"><h2>Paste your team</h2>' +
+      '<div class="hint">One name per line. Every rep then appears in the list from the start; his numbers fill in when he sends his code. ' + (listed ? listed + ' already listed.' : '') + '</div>' +
+      '<div class="field" style="margin-top:8px"><textarea id="rosterText" placeholder="Ahmed Ismael&#10;Sara Hassan&#10;Hany Tarek"></textarea></div>' +
+      '<button class="btn" data-act="saveRoster">Save roster</button></div>' +
+      '<div class="card"><h2>Or pick a file</h2>' +
+      '<div class="hint">An Excel or CSV file with the names in the first column.</div>' +
+      '<input id="rosterFile" type="file" accept=".csv,.xlsx,.xls,.xlsm,.ods,text/csv" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
+      '<button class="btn ghost" data-act="closeSheet">Close</button>');
+  }
+  var xlsxPromise = null;
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(true);
+    if (xlsxPromise) return xlsxPromise;
+    xlsxPromise = new Promise(function (done) {
+      var s = document.createElement('script');
+      s.src = '../xlsx.full.min.js';
+      s.onload = function () { done(!!window.XLSX); };
+      s.onerror = function () { done(false); };
+      document.head.appendChild(s);
+    });
+    return xlsxPromise;
+  }
+
   function addCodes(text) {
     var codes = String(text || '').match(/MYKPIS1\.[A-Za-z0-9\-_]+/g) || [];
     if (!codes.length) { toast('No team code found in that text'); return; }
@@ -63,11 +140,12 @@
       var obj = null;
       try { obj = JSON.parse(b64urlDecode(code.slice(8))); } catch (e) { obj = null; }
       if (!obj || !obj.n || !obj.d || !obj.d.length) return;
-      var key = String(obj.n).trim().toLowerCase();
+      var found = findRepKey(team, obj.n);
+      var key = found || String(obj.n).trim().toLowerCase();
       var cur = team.reps[key];
       if (cur && (cur.t || 0) > (obj.t || 0)) { stale++; return; }
-      if (cur) updated++; else added++;
-      team.reps[key] = { name: String(obj.n).trim(), m: obj.m || '', t: obj.t || Date.now(), d: obj.d };
+      if (cur && cur.d && cur.d.length) updated++; else added++;
+      team.reps[key] = { name: cur ? cur.name : String(obj.n).trim(), m: obj.m || '', t: obj.t || Date.now(), d: obj.d };
     });
     if (!added && !updated && !stale) { toast('That code could not be read'); return; }
     saveTeam(team);
@@ -116,41 +194,63 @@
     if (!keys.length) {
       $('#subtitle').textContent = 'No reps yet';
       main.innerHTML = '<div class="card"><h2>No reps yet</h2>' +
-        '<div class="hint">Tap ＋ and paste the code a rep sends you. Each code carries his name, his month, his doctors and their visits.</div>' +
-        '<button class="btn" data-act="openAdd" style="margin-top:12px">Add a rep</button></div>';
+        '<div class="hint">Add your team once, then every rep appears by name. His numbers fill in when he sends his code.</div>' +
+        '<button class="btn" data-act="openRoster" style="margin-top:12px">Add the team roster</button>' +
+        '<button class="btn ghost" data-act="openAdd" style="margin-top:8px">Paste a rep code</button></div>';
       return;
     }
-    var reps = keys.map(function (k) { return { key: k, rep: team.reps[k], st: repStats(team.reps[k]) }; });
+    var all = keys.map(function (k) { return { key: k, rep: team.reps[k], st: repStats(team.reps[k]), has: !!(team.reps[k].d && team.reps[k].d.length) }; });
+    var reported = all.filter(function (r) { return r.has; });
+    var waiting = all.filter(function (r) { return !r.has; });
     var totalVisits = 0, covSum = 0, freqSum = 0, months = {};
-    reps.forEach(function (r) { totalVisits += r.st.visits; covSum += r.st.cov; freqSum += r.st.freq; if (r.rep.m) months[r.rep.m] = 1; });
-    var avgCov = Math.round(covSum / reps.length), avgFreq = Math.round(freqSum / reps.length);
-    var monthTxt = Object.keys(months).length === 1 ? monthLabel(Object.keys(months)[0]) : 'latest from each rep';
+    reported.forEach(function (r) { totalVisits += r.st.visits; covSum += r.st.cov; freqSum += r.st.freq; if (r.rep.m) months[r.rep.m] = 1; });
+    var avgCov = reported.length ? Math.round(covSum / reported.length) : 0;
+    var avgFreq = reported.length ? Math.round(freqSum / reported.length) : 0;
+    var monthTxt = Object.keys(months).length === 1 ? monthLabel(Object.keys(months)[0]) : (reported.length ? 'latest from each rep' : 'waiting for codes');
     $('#subtitle').textContent = monthTxt;
 
     var html = '<div class="card hero">' +
       '<div class="heroRow">' +
-      '<div class="heroCell"><div class="n">' + reps.length + '</div><div class="l">' + (reps.length === 1 ? 'rep' : 'reps') + '</div></div>' +
+      '<div class="heroCell"><div class="n">' + all.length + '</div><div class="l">' + (all.length === 1 ? 'rep' : 'reps') + '</div></div>' +
       '<div class="heroCell"><div class="n">' + totalVisits + '</div><div class="l">visits</div></div>' +
       '</div>' +
       '<div class="statRow"><span>Average coverage</span><b style="color:' + mcolor(avgCov, GOAL_COV) + '">' + avgCov + '%</b></div>' +
-      '<div class="statRow"><span>Average frequency</span><b style="color:' + mcolor(avgFreq, GOAL_FREQ) + '">' + avgFreq + '%</b></div></div>';
+      '<div class="statRow"><span>Average frequency</span><b style="color:' + mcolor(avgFreq, GOAL_FREQ) + '">' + avgFreq + '%</b></div>' +
+      '<div class="statRow"><span>Reported</span><b>' + reported.length + ' of ' + all.length + '</b></div></div>';
 
-    html += '<div class="sortHint">Lowest coverage first</div>';
-    reps.sort(function (a, b) { return a.st.cov - b.st.cov || String(a.rep.name).localeCompare(String(b.rep.name), 'ar'); });
-    reps.forEach(function (r) {
-      html += '<div class="card repCard" data-act="openRep" data-rep="' + esc(r.key) + '">' +
-        '<div class="row" style="border-bottom:0;padding:0">' +
-        '<div class="grow"><div class="nm" style="font-size:16px">' + esc(r.rep.name) + '</div>' +
-        '<div class="sub">' + esc(monthLabel(r.rep.m)) + ' · ' + r.st.visits + (r.st.visits === 1 ? ' visit' : ' visits') + ' · ' + r.st.doctors + ' doctors</div></div>' +
-        '<span class="pill">▸</span></div>' +
-        '<div class="metricRow">' +
-        '<div class="metric"><div class="t">Coverage</div><div class="v" style="color:' + mcolor(r.st.cov, GOAL_COV) + '">' + r.st.cov + '%</div>' +
-        '<div class="bar"><i style="width:' + Math.min(100, r.st.cov) + '%;' + (r.st.cov >= GOAL_COV ? 'background:var(--good)' : '') + '"></i></div></div>' +
-        '<div class="metric"><div class="t">Frequency</div><div class="v" style="color:' + mcolor(r.st.freq, GOAL_FREQ) + '">' + r.st.freq + '%</div>' +
-        '<div class="bar"><i style="width:' + Math.min(100, r.st.freq) + '%;' + (r.st.freq >= GOAL_FREQ ? 'background:var(--good)' : '') + '"></i></div></div>' +
-        '</div></div>';
-    });
-    html += '<button class="btn ghost" data-act="openAdd" style="margin-top:4px">＋ Add a rep</button>';
+    if (reported.length) {
+      html += '<div class="sortHint">Lowest coverage first</div>';
+      reported.sort(function (a, b) { return a.st.cov - b.st.cov || String(a.rep.name).localeCompare(String(b.rep.name), 'ar'); });
+      reported.forEach(function (r) {
+        html += '<div class="card repCard" data-act="openRep" data-rep="' + esc(r.key) + '">' +
+          '<div class="row" style="border-bottom:0;padding:0">' +
+          '<div class="grow"><div class="nm" style="font-size:16px">' + esc(r.rep.name) + '</div>' +
+          '<div class="sub">' + esc(monthLabel(r.rep.m)) + ' · ' + r.st.visits + (r.st.visits === 1 ? ' visit' : ' visits') + ' · ' + r.st.doctors + ' doctors</div></div>' +
+          '<span class="pill">▸</span></div>' +
+          '<div class="metricRow">' +
+          '<div class="metric"><div class="t">Coverage</div><div class="v" style="color:' + mcolor(r.st.cov, GOAL_COV) + '">' + r.st.cov + '%</div>' +
+          '<div class="bar"><i style="width:' + Math.min(100, r.st.cov) + '%;' + (r.st.cov >= GOAL_COV ? 'background:var(--good)' : '') + '"></i></div></div>' +
+          '<div class="metric"><div class="t">Frequency</div><div class="v" style="color:' + mcolor(r.st.freq, GOAL_FREQ) + '">' + r.st.freq + '%</div>' +
+          '<div class="bar"><i style="width:' + Math.min(100, r.st.freq) + '%;' + (r.st.freq >= GOAL_FREQ ? 'background:var(--good)' : '') + '"></i></div></div>' +
+          '</div></div>';
+      });
+    }
+
+    if (waiting.length) {
+      html += '<div class="sectionTitle"><i></i>Not reported yet (' + waiting.length + ')</div>';
+      waiting.sort(function (a, b) { return String(a.rep.name).localeCompare(String(b.rep.name), 'ar'); });
+      waiting.forEach(function (r) {
+        html += '<div class="card repCard" data-act="openRep" data-rep="' + esc(r.key) + '" style="padding:12px 14px">' +
+          '<div class="row" style="border-bottom:0;padding:0">' +
+          '<div class="grow"><div class="nm" style="font-size:15px">' + esc(r.rep.name) + '</div>' +
+          '<div class="sub">No data yet</div></div>' +
+          '<span class="pill none">—</span></div></div>';
+      });
+    }
+
+    html += '<div class="inline" style="margin-top:4px">' +
+      '<button class="btn ghost" data-act="openAdd">＋ Paste a code</button>' +
+      '<button class="btn ghost" data-act="openRoster">Roster</button></div>';
     main.innerHTML = html;
   }
 
@@ -158,6 +258,14 @@
     if (act === 'openAdd') { openAdd(); return; }
     if (act === 'addTeam') { var t = $('#teamText'); addCodes(t ? t.value : ''); return; }
     if (act === 'openRep') { openRep(node.getAttribute('data-rep')); return; }
+    if (act === 'openRoster') { openRoster(); return; }
+    if (act === 'saveRoster') {
+      var ta = $('#rosterText');
+      var names = String(ta ? ta.value : '').split(/\r?\n|،|;/).map(function (x) { return x.trim(); }).filter(Boolean);
+      if (!names.length) { toast('Add at least one name'); return; }
+      addRosterNames(names);
+      return;
+    }
     if (act === 'closeSheet') { closeSheet(); return; }
   }
 
@@ -169,6 +277,36 @@
   });
   $('#addBtn').addEventListener('click', openAdd);
   $('#sheetBackdrop').addEventListener('click', closeSheet);
+
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'rosterFile' || !e.target.files || !e.target.files[0]) return;
+    var file = e.target.files[0];
+    var fb = new FileReader();
+    fb.onload = function () {
+      var bytes = new Uint8Array(fb.result);
+      var isZip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+      var isOle = bytes.length > 3 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0;
+      if (!isZip && !isOle) {
+        var fr = new FileReader();
+        fr.onload = function () {
+          addRosterNames(String(fr.result || '').split(/\r?\n/).map(function (l) { return l.split(/[,،;\t]/)[0]; }));
+          e.target.value = '';
+        };
+        fr.readAsText(file);
+        return;
+      }
+      loadXlsx().then(function (ok) {
+        if (!ok) { toast('Could not open the spreadsheet reader'); return; }
+        try {
+          var wb = XLSX.read(bytes, { type: 'array' });
+          var rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { header: 1, raw: true, defval: '', blankrows: false });
+          addRosterNames(namesFromGrid(rows));
+          e.target.value = '';
+        } catch (err) { toast('Could not read that spreadsheet'); }
+      });
+    };
+    fb.readAsArrayBuffer(file);
+  });
 
   render();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
