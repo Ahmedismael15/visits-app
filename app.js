@@ -3,8 +3,9 @@
   var STORE = 'visits_v1';
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var GOAL_FREQ = 90; // frequency (visits against target) turns green at 90% or above
-  var GOAL_COV = 95;  // coverage (share of doctors seen) turns green at 95% or above
+  var GOAL_FREQ = 90;   // frequency (share of doctors who finished all their visits) turns green at 90% or above
+  var GOAL_COV = 95;    // coverage (share of doctors seen at least once) turns green at 95% or above
+  var GOAL_VISITS = 90; // visits against the monthly target turns green at 90% or above
   var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -42,15 +43,17 @@
   function monthVisits(m) { return state.visits.filter(function (v) { return String(v.date).slice(0, 7) === m; }); }
   function doneMap(m) { var map = {}; monthVisits(m).forEach(function (v) { map[v.doctorId] = (map[v.doctorId] || 0) + 1; }); return map; }
   function stats(m) {
-    var map = doneMap(m), t = { target: 0, done: 0, doctors: state.doctors.length, visited: 0, gyn: { target: 0, done: 0, docs: 0, visited: 0 }, derm: { target: 0, done: 0, docs: 0, visited: 0 } };
+    var map = doneMap(m), t = { target: 0, done: 0, doctors: state.doctors.length, visited: 0, completed: 0, gyn: { target: 0, done: 0, docs: 0, visited: 0, completed: 0 }, derm: { target: 0, done: 0, docs: 0, visited: 0, completed: 0 } };
     state.doctors.forEach(function (d) {
       var g = d.speciality === 'gyn' ? t.gyn : t.derm, done = map[d.id] || 0;
       t.target += d.target; t.done += done; g.target += d.target; g.done += done; g.docs++;
       if (done > 0) { t.visited++; g.visited++; }
+      if (d.target > 0 && done >= d.target) { t.completed++; g.completed++; }
     });
     t.remaining = Math.max(0, t.target - t.done);
     t.pct = t.target ? Math.round(t.done / t.target * 100) : 0;
     t.cov = t.doctors ? Math.round(t.visited / t.doctors * 100) : 0;
+    t.freq = t.doctors ? Math.round(t.completed / t.doctors * 100) : 0;
     return t;
   }
   function pctOf(done, target) { return target > 0 ? Math.min(100, Math.round(done / target * 100)) : 0; }
@@ -74,8 +77,8 @@
   function mini(label, g) {
     var p = pctOf(g.done, g.target), cov = g.docs ? Math.round(g.visited / g.docs * 100) : 0;
     return '<div class="mini"><div class="t">' + label + '</div><div class="v">' + g.done + ' <span style="font-size:14px;color:var(--muted)">/ ' + g.target + '</span></div>' +
-      '<div class="bar"><i style="' + barFill(p) + '"></i></div>' +
-      '<div class="s" style="margin-top:7px"><b style="color:' + mcolor(p) + '">' + p + '%</b> of visits</div>' +
+      '<div class="bar"><i style="' + barFill(p, GOAL_VISITS) + '"></i></div>' +
+      '<div class="s" style="margin-top:7px"><b style="color:' + mcolor(p, GOAL_VISITS) + '">' + p + '%</b> of visits</div>' +
       '<div class="s">' + g.visited + ' of ' + g.docs + ' doctors (<b style="color:' + mcolor(cov, GOAL_COV) + '">' + cov + '%</b>)</div></div>';
   }
   function viewHome() {
@@ -84,9 +87,9 @@
     var recent = monthVisits(state.month).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 5);
     var html = '';
     html += '<div class="sectionTitle"><i></i>' + esc(monthLabel(state.month)) + ' target</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="color:' + mcolor(s.pct) + '">' + s.done + '</div>' +
+    html += '<div class="card"><div class="ring">' + ring(s.pct, GOAL_VISITS) + '<div><div class="bigNum" style="color:' + mcolor(s.pct, GOAL_VISITS) + '">' + s.done + '</div>' +
       '<div class="bigLbl">of <b>' + s.target + '</b> visits · ' + s.pct + '%</div></div></div>' +
-      '<div class="bar"><i style="' + barFill(s.pct) + '"></i></div>' +
+      '<div class="bar"><i style="' + barFill(s.pct, GOAL_VISITS) + '"></i></div>' +
       '<div class="bigLbl" style="margin-top:9px">Remaining <b style="color:var(--ink)">' + s.remaining + '</b> visits</div></div>';
     html += '<div class="sectionTitle"><i></i>Coverage</div>';
     html += '<div class="card"><div class="ring">' + ring(s.cov, GOAL_COV) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov, GOAL_COV) + '">' + s.cov + '%</div>' +
@@ -178,14 +181,18 @@
       '<div class="mini"><div class="t">Derma</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
       '<div class="bar"><i style="' + barFill(dermCov, GOAL_COV) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(dermCov, GOAL_COV) + '">' + dermCov + '%</b> coverage</div></div></div>';
     html += '<div class="sectionTitle alt"><i></i>Frequency</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.pct) + '">' + s.done + '</div>' +
-      '<div class="bigLbl">of ' + s.target + ' visits · ' + s.pct + '%</div></div></div>' +
+    html += '<div class="hint" style="margin:-2px 2px 8px">Share of doctors who have had every visit their target asks for.</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.freq, GOAL_FREQ) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.freq + '%</div>' +
+      '<div class="bigLbl">' + s.completed + ' of ' + s.doctors + ' doctors done</div></div></div>' +
+      '<div class="statRow"><span>Doctors at their target</span><b style="color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.completed + '</b></div>' +
+      '<div class="statRow"><span>Doctors still short</span><b>' + (s.doctors - s.completed) + '</b></div></div>';
+    html += '<div class="card"><h2>' + esc(monthLabel(state.month)) + ' visit target</h2>' +
       '<div class="statRow"><span>Visits logged</span><b>' + s.done + '</b></div>' +
       '<div class="statRow"><span>Monthly target</span><b>' + s.target + '</b></div>' +
       '<div class="statRow"><span>Remaining</span><b>' + s.remaining + ' visits</b></div>' +
-      '<div class="statRow"><span>Average visits per visited doctor</span><b>' + (s.visited ? (s.done / s.visited).toFixed(1) : '0') + '</b></div></div>';
+      '<div class="statRow"><span>Visits against target</span><b style="color:' + mcolor(s.pct, GOAL_VISITS) + '">' + s.pct + '%</b></div></div>';
     html += '<div class="grid2">' + mini('Gyna', s.gyn) + mini('Derma', s.derm) + '</div>';
-    html += '<div class="card"><h2>Frequency vs each doctor\'s target</h2>';
+    html += '<div class="card"><h2>Each doctor\'s visits vs their target</h2>';
     var sorted = state.doctors.slice().sort(function (a, b) {
       var pa = a.target ? (map[a.id] || 0) / a.target : 1, pb = b.target ? (map[b.id] || 0) / b.target : 1;
       return pa - pb;
