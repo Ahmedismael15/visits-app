@@ -24,4 +24,4 @@ Light yellow (`#FFE066`) is the accent: numbers, rings, bars, buttons, the activ
 No personal data lives in this repo: no doctor names, no numbers, no work content. The app stores everything in `localStorage` on the user's own device. The doctor list is loaded in the browser from a one-time seed link and is not stored here.
 
 ## Updating
-Edit the files here and commit; GitHub Pages publishes automatically. Bump the `CACHE` number in `sw.js` on any meaningful change so old copies are dropped from users' devices.
+Edit the files here and commit; GitHub Pages publishes automatically. On any meaningful change, bump the `?v=` number on the `app.css` and `app.js` links in `index.html`, the matching two lines in `sw.js`, and the `CACHE` number in `sw.js`, so a stale cached copy can never be served to an installed app.
