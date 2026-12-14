@@ -1,12 +1,12 @@
 :root{
   --bg:#0a1416; --bg2:#0e1a1c; --card:#121f21; --card2:#16272a; --ink:#e9f2f0; --muted:#8ba5a3;
   --line:#213436;
-  /* accent: light blue replaces the old amber accent everywhere */
-  --brand:#4F8EF7; --brand2:#3574E0; --brandLite:#9EC2FF; --onBrand:#071a33;
-  /* green is a status colour only: a metric at 90% or above */
+  /* accent: light yellow replaces the old blue accent everywhere */
+  --brand:#FFE066; --brand2:#EFC63A; --brandLite:#FFF3B3; --onBrand:#241c00;
+  /* green is a status colour only: coverage at 95% or above, frequency at 90% or above */
   --good:#34d399; --goodSoft:rgba(52,211,153,.14);
   --bad:#f87171; --badSoft:rgba(248,113,113,.14);
-  --gyn:#9EC2FF; --gynSoft:rgba(79,142,247,.15);
+  --gyn:#FFE066; --gynSoft:rgba(255,224,102,.15);
   --derm:#a78bfa; --dermSoft:rgba(167,139,250,.16);
   --shadow:0 1px 2px rgba(0,0,0,.4),0 8px 20px rgba(0,0,0,.28);
 }
@@ -61,10 +61,10 @@ main{padding:14px 14px 8px}
 .row .nm{font-weight:600; font-size:15px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; text-align:left}
 .sheet h3{text-align:left}
 .row .sub{font-size:12px; color:var(--muted); margin-top:2px}
-/* visited / not visited stays readable: blue vs red, green is never used here */
+/* visited / not visited stays readable: yellow vs red, green is never used here */
 .row.st-ok{border-inline-start:4px solid var(--brand); padding-inline-start:10px}
 .row.st-none{border-inline-start:4px solid var(--bad); padding-inline-start:10px}
-.row.st-ok .nm{color:#cfe0ff}
+.row.st-ok .nm{color:#ffeeb8}
 .row.st-none .nm{color:#ffd9d9}
 .tag{font-size:11px; font-weight:700; padding:2px 7px; border-radius:99px; background:var(--gynSoft); color:var(--gyn)}
 .tag.derm{background:var(--dermSoft); color:var(--derm)}
@@ -113,7 +113,7 @@ button.pill{cursor:pointer}
 .empty{text-align:center; color:var(--muted); padding:28px 10px; font-size:14px}
 .toast{
   position:fixed; bottom:calc(96px + env(safe-area-inset-bottom)); left:12px; right:12px; z-index:60;
-  background:#0f1d33; color:#e8f0ff; border:1px solid #24406b; border-radius:14px; padding:12px 14px;
+  background:#241f0a; color:#fdf3c8; border:1px solid #5a4a15; border-radius:14px; padding:12px 14px;
   display:flex; align-items:center; gap:10px; box-shadow:0 8px 24px rgba(0,0,0,.5); font-size:14px; max-width:536px; margin:0 auto;
 }
 .toast span{flex:1}
@@ -121,7 +121,7 @@ button.pill{cursor:pointer}
 .hint{font-size:12px; color:var(--muted); margin:6px 0 0}
 .ring{display:flex; align-items:center; gap:14px}
 .ring svg{flex:0 0 auto}
-.note{background:rgba(79,142,247,.08); border:1px solid rgba(79,142,247,.24); color:#cfe0ff; font-size:12px; border-radius:10px; padding:8px 10px; margin-top:10px}
+.note{background:rgba(255,224,102,.08); border:1px solid rgba(255,224,102,.24); color:#fff3b3; font-size:12px; border-radius:10px; padding:8px 10px; margin-top:10px}
 .legend{display:flex; gap:14px; margin-top:10px; font-size:12px; color:var(--muted)}
 .legend span{display:flex; align-items:center; gap:6px}
 .legend i{width:10px;height:10px;border-radius:3px;display:block}
