@@ -1,9 +1,9 @@
-var CACHE = 'visits-v14';
+var CACHE = 'visits-v15';
 var ASSETS = [
   './',
   './index.html',
-  './app.css?v=13',
-  './app.js?v=13',
+  './app.css?v=14',
+  './app.js?v=14',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',

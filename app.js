@@ -202,12 +202,9 @@
   }
   function viewStart() {
     return '<div class="card">' +
-      '<div class="hint" style="margin:0">This app tracks your monthly doctor visits: put your doctors in once, then tap to log a visit.</div>' +
-      '<div class="field" style="margin-top:10px"><label>Paste from Excel or a CSV</label>' +
-      '<textarea id="impText" placeholder="Dr Ahmed Ali,Gyna,2&#10;Dr Sara Hassan,Derma,1"></textarea></div>' +
-      '<button class="btn" data-act="importRows">Add these doctors</button></div>' +
-      '<div class="card"><h2>Or pick a file</h2>' +
-      '<div class="hint">Choose an Excel file (.xlsx) or a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
+      '<div class="hint" style="margin:0">This app tracks your monthly doctor visits: put your doctors in once, then tap to log a visit.</div></div>' +
+      '<div class="card"><h2>Pick your list</h2>' +
+      '<div class="hint">Choose an Excel file (.xlsx) or a .csv saved on your phone. The first sheet is read and your doctors are added straight away; you can fix any of them afterwards.</div>' +
       '<input id="impFile" type="file" accept=".csv,.xlsx,.xls,.xlsm,.ods,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
       '<button class="btn ghost" data-act="importGuide">How to add your list</button>' +
       '<button class="btn ghost" data-act="startEmpty" style="margin-top:8px">Start with an empty list</button>' +
@@ -216,7 +213,7 @@
 
   function viewEmpty() {
     return '<div class="card"><h2>Start here</h2>' +
-      '<div class="hint">Add your doctors one at a time, or paste your whole list at once. Data is saved on this device only.</div>' +
+      '<div class="hint">Add your doctors one at a time, or import your whole list from an Excel or CSV file. Data is saved on this device only.</div>' +
       '<button class="btn" data-act="addDoctor" style="margin-top:12px">＋ Add doctor</button>' +
       '<button class="btn ghost" data-act="openImport" style="margin-top:8px">⇪ Import list</button></div>';
   }
@@ -284,12 +281,8 @@
 
   function openImport() {
     openSheet('<h3>Import your list</h3>' +
-      '<div class="card"><h2>Paste from Excel or a CSV</h2>' +
-      '<div class="hint">Copy your rows and paste them here, or pick an Excel or CSV file below. One doctor per line: name, speciality (Gyna or Derma), target visits. A header row is fine.</div>' +
-      '<div class="field" style="margin-top:8px"><textarea id="impText" placeholder="Dr Ahmed Ali,Gyna,2&#10;Dr Sara Hassan,Derma,1"></textarea></div>' +
-      '<button class="btn" data-act="importRows">Add these doctors</button></div>' +
-      '<div class="card"><h2>Or pick a file</h2>' +
-      '<div class="hint">Choose an Excel file (.xlsx) or a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
+      '<div class="card"><h2>Pick a file</h2>' +
+      '<div class="hint">Choose an Excel file (.xlsx) or a .csv saved on your phone. The first sheet is read and the doctors are added straight away. One doctor per line: name, speciality (Gyna or Derma), target visits; a header row is fine.</div>' +
       '<input id="impFile" type="file" accept=".csv,.xlsx,.xls,.xlsm,.ods,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
       '<button class="btn ghost" data-act="importGuide">How to add your list</button>' +
       '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Cancel</button>');
@@ -301,11 +294,11 @@
       '<div class="hint">You need one row per doctor with three things: the name, the speciality (Gyna or Derma), and the target number of visits per month (1, 2, 3…).</div></div>' +
       '<div class="card"><h2>From Excel or Google Sheets</h2>' +
       '<div class="hint" style="margin-bottom:8px"><b>1.</b> Open your list and put it in three columns: name, speciality, target.</div>' +
-      '<div class="hint" style="margin-bottom:8px"><b>2.</b> Select the rows you want (a header row is fine) and copy them.</div>' +
-      '<div class="hint" style="margin-bottom:8px"><b>3.</b> Open Doctors → Import list, paste into the box, and tap Add these doctors.</div>' +
-      '<div class="hint"><b>4.</b> Check the count in the message, then open any doctor to fix a name, speciality or target.</div></div>' +
+      '<div class="hint" style="margin-bottom:8px"><b>2.</b> Save the sheet as .xlsx, or export it as .csv.</div>' +
+      '<div class="hint" style="margin-bottom:8px"><b>3.</b> Open Doctors → Import list, tap Choose File and pick it.</div>' +
+      '<div class="hint"><b>4.</b> The message tells you how many doctors were added, then open any doctor to fix a name, speciality or target.</div></div>' +
       '<div class="card"><h2>From a file</h2>' +
-      '<div class="hint">Same three columns saved as .xlsx or .csv. On the import screen tap the file box, pick the file, then check the rows and tap Add these doctors. For an Excel file the first sheet is read.</div></div>' +
+      '<div class="hint">Same three columns saved as .xlsx or .csv. On the import screen tap Choose File, pick the file, and the doctors are added straight away. For an Excel file the first sheet is read.</div></div>' +
       '<div class="card"><h2>What it will not do</h2>' +
       '<div class="hint">Importing only adds. It never deletes a doctor or a visit you already have, and a doctor already in your list is skipped by name. Everything stays on this phone.</div></div>' +
       '<button class="btn" data-act="openImport">Open the import screen</button>' +
@@ -351,26 +344,77 @@
     return { id: d.id || uid(), name: String(d.name || '').trim(), speciality: (d.speciality === 'gyn' || d.speciality === 'derm') ? d.speciality : specFromRaw(d.speciality), target: Math.max(0, parseInt(d.target, 10) || 0) };
   }
 
-  // a pasted Excel or CSV list: one doctor per line, any order of name / speciality / target
-  function parseList(text) {
-    var rows = [], lines = String(text || '').split(/\r?\n/), first = true;
-    lines.forEach(function (line) {
-      if (!line.trim()) return;
-      var cells = line.split(/\t|,|،|;/).map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
-      if (!cells.length) return;
-      if (first) {
-        first = false;
-        if (/^(name|doctor|doctors|clinic|speciality|specialty|specialization|target|visits)/i.test(cells[0])) return;
-      }
-      var name = cells[0], spec = '', target = 1, gotTarget = false;
-      cells.slice(1).forEach(function (c) {
-        if (/^\d+$/.test(c)) { if (!gotTarget) { target = parseInt(c, 10); gotTarget = true; } }
-        else if (!spec && /gyn|derm|نس|جلد/i.test(c)) spec = c;
-      });
-      if (!name || /^\d+$/.test(name)) return;
-      rows.push({ name: name, speciality: specFromRaw(spec || cells[1] || ''), target: Math.max(1, target) });
+  // reading a doctor list from a file: find the header row, map columns by name, never grab a number blindly
+  function cellKind(cell) {
+    var t = String(cell == null ? '' : cell).trim().toLowerCase().replace(/\s+/g, ' ');
+    if (!t) return '';
+    if (/^(visits done|visit done|done|completed|visits completed|achieved|actual visits|المنجز|الزيارات المنجزة|الزيارات المنفذة)$/.test(t)) return 'done';
+    if (/remaining|left over|left|متبقي|المتبقي|باقي|المتبقية/.test(t)) return 'ignore';
+    if (/follow ?up|متابعة/.test(t)) return 'ignore';
+    if (/^(rep|rep name|representative|sales rep|مندوب|اسم المندوب)$/.test(t)) return 'ignore';
+    if (/^(account|account name|name|doctor|doctor name|clinic|clinic name|physician|dr|dr\.|الاسم|اسم|اسم الدكتور|الدكتور|دكتور|الطبيب|طبيب|الحساب|العيادة|عيادة)$/.test(t)) return 'name';
+    if (/^(speciality|specialty|specialisation|specialization|spec|تخصص|التخصص|النوع)$/.test(t)) return 'spec';
+    if (/^(number of visits|no of visits|no\. of visits|total visits|visits|visit|target|targets|target visits|visits target|plan|goal|quota|required|الهدف|هدف|عدد الزيارات|الزيارات|زيارات|المستهدف|مستهدف|تارجت|العدد المطلوب)$/.test(t)) return 'target';
+    return 'ignore';
+  }
+  function headerMap(cells) {
+    var map = { name: -1, spec: -1, target: -1, done: -1 }, found = 0;
+    cells.forEach(function (c, i) {
+      var kind = cellKind(c);
+      if (kind !== 'name' && kind !== 'spec' && kind !== 'target' && kind !== 'done') return;
+      if (map[kind] !== -1) return;
+      map[kind] = i; found++;
     });
-    return rows;
+    if (map.name < 0 || (map.target < 0 && map.done < 0)) return null;
+    return map;
+  }
+  function gridFromText(text) {
+    return String(text || '').split(/\r?\n/).map(function (line) {
+      return line.split(/\t|,|،|;/).map(function (x) { return x.trim().replace(/^"|"$/g, ''); });
+    });
+  }
+  function smallNumber(cell) {
+    var t = String(cell == null ? '' : cell).trim();
+    if (!/^\d+$/.test(t)) return -1;
+    var n = parseInt(t, 10);
+    return n >= 0 && n <= 999 ? n : -1;
+  }
+  function parseRows(grid) {
+    var rows = [], fallback = 0, skipped = 0, map = null, headerAt = -1;
+    for (var i = 0; i < Math.min(grid.length, 20); i++) {
+      var probe = (grid[i] || []).map(function (c) { return String(c == null ? '' : c).trim(); });
+      var hm = headerMap(probe);
+      if (hm) { map = hm; headerAt = i; break; }
+    }
+    if (!map) { map = { name: 0, spec: -1, target: -1, done: -1 }; headerAt = -1; }
+    for (var r = headerAt + 1; r < grid.length; r++) {
+      var cells = (grid[r] || []).map(function (c) { return String(c == null ? '' : c).trim(); });
+      while (cells.length && cells[cells.length - 1] === '') cells.pop();
+      if (!cells.length || !cells.join('').trim()) continue;
+      if (headerAt < 0 && cells.filter(function (c) { return c !== ''; }).length === 1 && r < 20) { skipped++; continue; }
+      var name = map.name >= 0 ? cells[map.name] : '';
+      name = String(name || '').trim();
+      if (!name || /^\d+$/.test(name) || /^(total|totals|sum|المجموع|الإجمالي|الاجمالي)$/i.test(name)) { skipped++; continue; }
+      var specCell = map.spec >= 0 ? String(cells[map.spec] || '') : '';
+      if (!/gyn|derm|نس|جلد/i.test(specCell)) {
+        specCell = '';
+        cells.forEach(function (c) { if (!specCell && /gyn|derm|نس|جلد/i.test(c)) specCell = c; });
+      }
+      var target = -1;
+      if (map.target >= 0) target = smallNumber(cells[map.target]);
+      else {
+        for (var c2 = 0; c2 < cells.length; c2++) {
+          if (c2 === map.name) continue;
+          var n = smallNumber(cells[c2]);
+          if (n >= 0) { target = n; break; }
+        }
+      }
+      if (target < 0) { target = 1; fallback++; }
+      var done = map.done >= 0 ? Math.min(60, Math.max(0, smallNumber(cells[map.done]))) : 0;
+      if (done < 0) done = 0;
+      rows.push({ name: name, speciality: specCell ? specFromRaw(specCell) : 'gyn', target: Math.max(1, target), done: done });
+    }
+    return { rows: rows, fallback: fallback, skipped: skipped };
   }
 
   function parseImport(text) {
@@ -434,23 +478,6 @@
     if (act === 'startEmpty') { state.started = 1; save(); state.tab = 'doctors'; render(); return; }
     if (act === 'openImport') { openImport(); return; }
     if (act === 'importGuide') { openGuide(); return; }
-    if (act === 'importRows') {
-      var ta = $('#impText');
-      if (!ta) return;
-      var rows = parseList(ta.value);
-      if (!rows.length) { toast('No rows found: put one doctor on each line'); return; }
-      var known = {}; state.doctors.forEach(function (d) { known[String(d.name).trim().toLowerCase()] = 1; });
-      var added = 0, dup = 0;
-      rows.forEach(function (r) {
-        var k = r.name.trim().toLowerCase();
-        if (known[k]) { dup++; return; }
-        known[k] = 1; state.doctors.push({ id: uid(), name: r.name, speciality: r.speciality, target: r.target }); added++;
-      });
-      state.started = 1;
-      save(); closeSheet(); render();
-      toast('Added ' + added + (added === 1 ? ' doctor' : ' doctors') + (dup ? ' · ' + dup + ' already in your list' : ''));
-      return;
-    }
     if (act === 'filter') { state.dFilter = node.getAttribute('data-f'); render(); return; }
     if (act === 'createDoctor') {
       var name = ($('#nName') || {}).value || '';
@@ -524,34 +551,60 @@
     return xlsxPromise;
   }
 
-  function fillImportBox(text) {
-    var box = $('#impText');
-    if (!box) return;
-    box.value = text;
-    toast('File read: check the rows, then tap Add these doctors');
+  // rows from a picked file go straight into the list: additive only, duplicates by name skipped
+  function addRows(grid) {
+    var parsed = parseRows(grid), rows = parsed.rows;
+    if (!rows.length) { toast('No rows found in that file'); return 0; }
+    var known = {}; state.doctors.forEach(function (d) { known[String(d.name).trim().toLowerCase()] = 1; });
+    var added = 0, dup = 0, visits = 0, today = iso(new Date());
+    rows.forEach(function (r) {
+      var k = r.name.trim().toLowerCase();
+      if (known[k]) { dup++; return; }
+      known[k] = 1;
+      var doc = { id: uid(), name: r.name, speciality: r.speciality, target: r.target };
+      state.doctors.push(doc);
+      added++;
+      for (var v = 0; v < (r.done || 0); v++) {
+        state.visits.push({ id: uid(), doctorId: doc.id, date: today, seed: 0 });
+        visits++;
+      }
+    });
+    state.started = 1;
+    save(); closeSheet(); render();
+    var extra = '';
+    if (parsed.fallback > 0) extra = ' · ' + parsed.fallback + (parsed.fallback === 1 ? ' row' : ' rows') + ' set to 1 visit (no target found)';
+    if (parsed.skipped > 0) extra += ' · ' + parsed.skipped + ' line' + (parsed.skipped === 1 ? '' : 's') + ' skipped';
+    toast('Added ' + added + (added === 1 ? ' doctor' : ' doctors') + (visits ? ' · ' + visits + (visits === 1 ? ' visit' : ' visits') : '') + (dup ? ' · ' + dup + ' already in your list' : '') + extra);
+    return added;
   }
 
   document.addEventListener('change', function (e) {
     if (e.target.id !== 'impFile' || !e.target.files || !e.target.files[0]) return;
-    var file = e.target.files[0], name = String(file.name || '').toLowerCase();
-    if (!/\.(xlsx|xlsm|xls|ods)$/.test(name)) {
-      var fr = new FileReader();
-      fr.onload = function () { fillImportBox(String(fr.result || '')); };
-      fr.readAsText(file);
-      return;
-    }
-    loadXlsx().then(function (ok) {
-      if (!ok) { toast('Could not open the spreadsheet reader'); return; }
-      var fb = new FileReader();
-      fb.onload = function () {
+    var file = e.target.files[0];
+    var fb = new FileReader();
+    fb.onload = function () {
+      var buf = fb.result;
+      var bytes = new Uint8Array(buf);
+      var isZip = bytes.length > 3 && bytes[0] === 0x50 && bytes[1] === 0x4b;
+      var isOle = bytes.length > 3 && bytes[0] === 0xD0 && bytes[1] === 0xCF && bytes[2] === 0x11 && bytes[3] === 0xE0;
+      if (!isZip && !isOle) {
+        // plain text (a real CSV): read it as text
+        var fr = new FileReader();
+        fr.onload = function () { addRows(gridFromText(fr.result)); e.target.value = ''; };
+        fr.readAsText(file);
+        return;
+      }
+      loadXlsx().then(function (ok) {
+        if (!ok) { toast('Could not open the spreadsheet reader'); return; }
         try {
-          var wb = XLSX.read(new Uint8Array(fb.result), { type: 'array' });
+          var wb = XLSX.read(bytes, { type: 'array' });
           var sheet = wb.Sheets[wb.SheetNames[0]];
-          fillImportBox(XLSX.utils.sheet_to_csv(sheet, { blankrows: false }));
+          addRows(XLSX.utils.sheet_to_json(sheet, { header: 1, raw: true, defval: '', blankrows: false }));
+          e.target.value = '';
         } catch (err) { toast('Could not read that spreadsheet'); }
-      };
-      fb.readAsArrayBuffer(file);
-    });
+      });
+    };
+    fb.readAsArrayBuffer(file);
   });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'lSearch') { state.lQuery = e.target.value; render(); refocus('lSearch'); }
