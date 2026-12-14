@@ -1,24 +1,27 @@
-# زيارات — تطبيق تثبيت للزيارات الشهرية
+# My KPIs — monthly doctor visits
 
-تطبيق ويب صغير (PWA) لمتابعة الزيارات الشهرية: يسجّل الزيارة بضغطة، ويحسب التغطية مقابل الهدف، ويشتغل من غير إنترنت بعد أول تحميل.
+A small installable web app (PWA) that tracks monthly doctor visits: one tap logs a visit, it works out coverage against the target, and it runs offline after the first load.
 
-## التشغيل
-افتح رابط GitHub Pages في المتصفح، وبعدها:
-- **آيفون (سفاري):** زر المشاركة ← «إضافة إلى الشاشة الرئيسية».
-- **أندرويد (كروم):** قائمة ⋮ ← «تثبيت التطبيق».
+## Install
+Open the GitHub Pages link in a browser, then:
+- **iPhone (Safari):** Share button → "Add to Home Screen".
+- **Android (Chrome):** ⋮ menu → "Install app".
 
-## الملفات
-| ملف | وظيفته |
+## Files
+| File | What it does |
 | --- | --- |
-| `index.html` | هيكل الصفحة |
-| `app.css` | التنسيق (عربي، من اليمين لليسار، موبايل أولًا) |
-| `app.js` | كل المنطق: الدكاترة، الزيارات، الحسابات، النسخ الاحتياطي |
-| `manifest.webmanifest` | بيانات التطبيق عند التثبيت (الاسم، الأيقونات، الألوان) |
-| `sw.js` | الـ service worker: يخزّن الملفات كلها عشان يفتح أوفلاين |
-| `icon-*.png` | الأيقونات |
+| `index.html` | Page structure |
+| `app.css` | Styling (dark theme, mobile first, amber accent) |
+| `app.js` | All the logic: doctors, visits, maths, backup |
+| `manifest.webmanifest` | Install metadata (name, icons, colours) |
+| `sw.js` | Service worker: caches every file so it opens offline |
+| `icon-*.png` | Icons |
 
-## الخصوصية
-مفيش أي بيانات شخصية في هذا المستودع: لا أسماء أطباء ولا أرقام ولا أي محتوى من شغل المستخدم. التطبيق بيخزّن كل بياناته في `localStorage` على جهاز المستخدم بس. ليستة الأطباء تُحمَّل في المتصفح من لينك تحميل لمرة واحدة، ومش موجودة هنا.
+## Colours
+Amber is the accent: numbers, rings, bars, buttons. Green is a status colour only — a metric turns green when it reaches 90% or above. Red marks doctors not visited yet.
 
-## التحديث
-عدّل الملفات هنا واعمل commit؛ GitHub Pages بينشر التعديل تلقائيًا. غيّر رقم `CACHE` في `sw.js` مع أي تعديل مهم عشان النسخة القديمة تتمسح من عند المستخدمين.
+## Privacy
+No personal data lives in this repo: no doctor names, no numbers, no work content. The app stores everything in `localStorage` on the user's own device. The doctor list is loaded in the browser from a one-time seed link and is not stored here.
+
+## Updating
+Edit the files here and commit; GitHub Pages publishes automatically. Bump the `CACHE` number in `sw.js` on any meaningful change so old copies are dropped from users' devices.
