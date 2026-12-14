@@ -5,7 +5,7 @@
   var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var GOAL_FREQ = 90;   // frequency (share of doctors who finished all their visits) turns green at 90% or above
   var GOAL_COV = 95;    // coverage (share of doctors seen at least once) turns green at 95% or above
-  var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '' };
+  var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '', started: 0 };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -21,7 +21,7 @@
   function barFill(p, goal) { var w = Math.min(100, Math.max(0, p)); return 'width:' + w + '%;' + (p >= (goal || GOAL_FREQ) ? 'background:var(--good)' : ''); }
 
   function save() {
-    try { localStorage.setItem(STORE, JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits })); }
+    try { localStorage.setItem(STORE, JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits, started: state.started ? 1 : 0 })); }
     catch (e) { toast('Could not save on this device'); }
   }
   function load() {
@@ -29,6 +29,7 @@
       var raw = localStorage.getItem(STORE);
       if (!raw) return false;
       var o = JSON.parse(raw);
+      state.started = o.started ? 1 : 0;
       state.doctors = (o.doctors || []).map(function (d) {
         return { id: d.id || uid(), name: d.name || '', speciality: d.speciality === 'gyn' ? 'gyn' : 'derm', target: Math.max(0, parseInt(d.target, 10) || 0) };
       });
@@ -199,19 +200,36 @@
     html += '</div>';
     return html;
   }
+  function viewStart() {
+    return '<div class="card"><h2>Add your list</h2>' +
+      '<div class="hint">This app tracks your monthly doctor visits: put your doctors in once, then tap to log a visit.</div>' +
+      '<div class="field" style="margin-top:10px"><label>Paste from Excel or a CSV</label>' +
+      '<textarea id="impText" placeholder="Dr Ahmed Ali,Gyna,2&#10;Dr Sara Hassan,Derma,1"></textarea></div>' +
+      '<button class="btn" data-act="importRows">Add these doctors</button></div>' +
+      '<div class="card"><h2>Or pick a CSV file</h2>' +
+      '<div class="hint">Choose a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
+      '<input id="impFile" type="file" accept=".csv,text/csv,text/plain" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
+      '<button class="btn ghost" data-act="importGuide">How to add your list</button>' +
+      '<button class="btn ghost" data-act="startEmpty" style="margin-top:8px">Start with an empty list</button>' +
+      '<div class="hint" style="margin:10px 2px 0">Starting empty lets you add one doctor at a time from the Doctors tab.</div>';
+  }
+
   function viewEmpty() {
     return '<div class="card"><h2>Start here</h2>' +
-      '<div class="hint">Add your doctors and set a target for each, or paste a ready list from Settings. Data is saved on this device only.</div>' +
+      '<div class="hint">Add your doctors one at a time, or paste your whole list at once. Data is saved on this device only.</div>' +
       '<button class="btn" data-act="addDoctor" style="margin-top:12px">＋ Add doctor</button>' +
-      '<button class="btn ghost" data-act="settings" style="margin-top:8px">Import / restore</button></div>';
+      '<button class="btn ghost" data-act="openImport" style="margin-top:8px">⇪ Import list</button></div>';
   }
 
   function render() {
     var titles = { home: 'Home', log: 'Log a visit', doctors: 'Doctors', coverage: 'Coverage' };
-    $('#screenTitle').textContent = titles[state.tab] || '';
+    var firstRun = !state.doctors.length && !state.started;
+    $('#screenTitle').textContent = firstRun ? 'Add your list' : (titles[state.tab] || '');
     $('#monthBtn').textContent = monthLabel(state.month) + ' ▾';
+    $('#tabs').style.display = firstRun ? 'none' : '';
     var m = $('#main');
-    if (!state.doctors.length) m.innerHTML = viewEmpty();
+    if (firstRun) m.innerHTML = viewStart();
+    else if (!state.doctors.length) m.innerHTML = viewEmpty();
     else if (state.tab === 'home') m.innerHTML = viewHome();
     else if (state.tab === 'log') m.innerHTML = viewLog();
     else if (state.tab === 'doctors') m.innerHTML = viewDoctors();
@@ -413,6 +431,7 @@
     if (act === 'log') { logVisit(id); return; }
     if (act === 'openDoctor') { openDoctor(id); return; }
     if (act === 'addDoctor') { openAddDoctor(); return; }
+    if (act === 'startEmpty') { state.started = 1; save(); state.tab = 'doctors'; render(); return; }
     if (act === 'openImport') { openImport(); return; }
     if (act === 'importGuide') { openGuide(); return; }
     if (act === 'importRows') {
@@ -427,6 +446,7 @@
         if (known[k]) { dup++; return; }
         known[k] = 1; state.doctors.push({ id: uid(), name: r.name, speciality: r.speciality, target: r.target }); added++;
       });
+      state.started = 1;
       save(); closeSheet(); render();
       toast('Added ' + added + (added === 1 ? ' doctor' : ' doctors') + (dup ? ' · ' + dup + ' already in your list' : ''));
       return;
@@ -435,6 +455,7 @@
     if (act === 'createDoctor') {
       var name = ($('#nName') || {}).value || '';
       if (!name.trim()) { toast('Type a name'); return; }
+      state.started = 1;
       state.doctors.push({ id: uid(), name: name.trim(), speciality: ($('#nSpec') || {}).value === 'derm' ? 'derm' : 'gyn', target: Math.max(1, parseInt(($('#nTarget') || {}).value, 10) || 1) });
       save(); closeSheet(); render(); toast('Doctor added'); return;
     }
