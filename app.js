@@ -5,7 +5,7 @@
   var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var GOAL_FREQ = 90;   // frequency (share of doctors who finished all their visits) turns green at 90% or above
   var GOAL_COV = 95;    // coverage (share of doctors seen at least once) turns green at 95% or above
-  var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '', started: 0 };
+  var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '', started: 0, closedDays: {} };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -105,7 +105,7 @@
       '<div class="statRow"><span>Derma</span><b>' + s.derm.docs + '</b></div></div>';
     html += '<div class="sectionTitle alt"><i></i>By speciality</div>';
     html += '<div class="grid2">' + mini('Gyna', s.gyn) + mini('Derma', s.derm) + '</div>';
-    html += '<div class="card"><h2>Recent visits</h2>';
+    html += '<div class="card"><h2>Recent visits<button class="seeAll" data-act="openDays" type="button">See all days ›</button></h2>';
     if (!recent.length) html += '<div class="empty">No visits logged this month</div>';
     else recent.forEach(function (v) {
       var d = byId[v.doctorId]; if (!d) return;
@@ -114,6 +114,56 @@
     html += '</div>';
     return html;
   }
+  function visitsByDay(m) {
+    var map = {};
+    monthVisits(m).forEach(function (v) { (map[v.date] = map[v.date] || []).push(v); });
+    return Object.keys(map).sort().reverse().map(function (d) { return { date: d, visits: map[d] }; });
+  }
+  function dayLabel(d) {
+    var today = iso(new Date()), y = new Date();
+    y.setDate(y.getDate() - 1);
+    var p = String(d).split('-'), dt = new Date(parseInt(p[0], 10), parseInt(p[1], 10) - 1, parseInt(p[2], 10));
+    var wd = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][dt.getDay()];
+    if (d === today) return 'Today · ' + fmtDate(d);
+    if (d === iso(y)) return 'Yesterday · ' + fmtDate(d);
+    return wd + ' · ' + fmtDate(d);
+  }
+  function viewDays() {
+    var s = stats(state.month), byId = {}, map = doneMap(state.month);
+    state.doctors.forEach(function (d) { byId[d.id] = d; });
+    var days = visitsByDay(state.month);
+    var html = '';
+    html += '<div class="card"><div class="big"><span class="bigNum" style="font-size:36px">' + s.done + '</span><span class="bigOf">' + (s.done === 1 ? 'visit' : 'visits') + '</span></div>' +
+      '<div class="bigLbl">on ' + days.length + (days.length === 1 ? ' day' : ' days') + ' in ' + esc(monthLabel(state.month)) + '</div></div>';
+    if (!days.length) {
+      html += '<div class="card"><div class="empty">No visits logged this month</div></div>';
+      return html;
+    }
+    days.forEach(function (day) {
+      var open = !state.closedDays[day.date];
+      html += '<div class="card" style="padding:12px 14px">' +
+        '<div class="row dayHead" data-act="toggleDay" data-day="' + day.date + '" style="border-bottom:0;padding:0">' +
+        '<div class="grow"><div class="nm" style="font-size:15px">' + esc(dayLabel(day.date)) + '</div>' +
+        '<div class="sub">' + day.visits.length + (day.visits.length === 1 ? ' visit' : ' visits') + '</div></div>' +
+        '<span class="pill">' + (open ? '▾' : '▸') + '</span></div>';
+      if (open) {
+        html += '<div style="margin-top:6px">';
+        day.visits.forEach(function (v) {
+          var d = byId[v.doctorId];
+          if (!d) return;
+          var done = map[d.id] || 0;
+          html += '<div class="row st-ok" data-act="openDoctor" data-id="' + d.id + '">' +
+            '<div class="grow"><div class="nm" dir="auto">' + esc(d.name) + '</div>' +
+            '<div class="sub"><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span>' + (v.seed ? ' · carried over' : '') + '</div></div>' +
+            '<span class="pill ' + (done >= d.target && d.target > 0 ? 'done' : '') + '">' + done + ' of ' + d.target + '</span></div>';
+        });
+        html += '</div>';
+      }
+      html += '</div>';
+    });
+    return html;
+  }
+
   function doctorRow(d, map, mode) {
     var done = map[d.id] || 0, p = pctOf(done, d.target);
     var cls = done >= d.target && d.target > 0 ? 'done' : (done === 0 ? 'none' : '');
@@ -219,7 +269,7 @@
   }
 
   function render() {
-    var titles = { home: 'Home', log: 'Log a visit', doctors: 'Doctors', coverage: 'Coverage' };
+    var titles = { home: 'Home', log: 'Log a visit', doctors: 'Doctors', days: 'Visits by day', coverage: 'Coverage' };
     var firstRun = !state.doctors.length && !state.started;
     $('#screenTitle').textContent = firstRun ? 'Add your list' : (titles[state.tab] || '');
     $('#monthBtn').textContent = monthLabel(state.month) + ' ▾';
@@ -230,6 +280,7 @@
     else if (state.tab === 'home') m.innerHTML = viewHome();
     else if (state.tab === 'log') m.innerHTML = viewLog();
     else if (state.tab === 'doctors') m.innerHTML = viewDoctors();
+    else if (state.tab === 'days') m.innerHTML = viewDays();
     else m.innerHTML = viewCoverage();
     Array.prototype.forEach.call(document.querySelectorAll('.tab'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === state.tab); });
   }
@@ -477,6 +528,8 @@
     if (act === 'addDoctor') { openAddDoctor(); return; }
     if (act === 'startEmpty') { state.started = 1; save(); state.tab = 'doctors'; render(); return; }
     if (act === 'openImport') { openImport(); return; }
+    if (act === 'openDays') { state.tab = 'days'; render(); window.scrollTo(0, 0); return; }
+    if (act === 'toggleDay') { var dy = node.getAttribute('data-day'); state.closedDays[dy] = !state.closedDays[dy]; render(); return; }
     if (act === 'importGuide') { openGuide(); return; }
     if (act === 'filter') { state.dFilter = node.getAttribute('data-f'); render(); return; }
     if (act === 'createDoctor') {
