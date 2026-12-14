@@ -3,7 +3,8 @@
   var STORE = 'visits_v1';
   var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
   var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
-  var GOAL = 90; // a metric at 90% or above turns green
+  var GOAL_FREQ = 90; // frequency (visits against target) turns green at 90% or above
+  var GOAL_COV = 95;  // coverage (share of doctors seen) turns green at 95% or above
   var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -15,9 +16,9 @@
   function specLabel(s) { return s === 'gyn' ? 'Gyna' : 'Derma'; }
   function specFromRaw(s) { var t = String(s || '').toLowerCase(); if (t.indexOf('gyn') >= 0 || t.indexOf('نس') >= 0) return 'gyn'; return 'derm'; }
 
-  // colour rules: light blue is the accent, green means "this metric is at 90% or above"
-  function mcolor(p) { return p >= GOAL ? 'var(--good)' : 'var(--brand)'; }
-  function barFill(p) { var w = Math.min(100, Math.max(0, p)); return 'width:' + w + '%;' + (p >= GOAL ? 'background:var(--good)' : ''); }
+  // colour rules: light yellow is the accent; green is a status colour only, at each metric's own threshold
+  function mcolor(p, goal) { return p >= (goal || GOAL_FREQ) ? 'var(--good)' : 'var(--brand)'; }
+  function barFill(p, goal) { var w = Math.min(100, Math.max(0, p)); return 'width:' + w + '%;' + (p >= (goal || GOAL_FREQ) ? 'background:var(--good)' : ''); }
 
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits })); }
@@ -75,7 +76,7 @@
     return '<div class="mini"><div class="t">' + label + '</div><div class="v">' + g.done + ' <span style="font-size:14px;color:var(--muted)">/ ' + g.target + '</span></div>' +
       '<div class="bar"><i style="' + barFill(p) + '"></i></div>' +
       '<div class="s" style="margin-top:7px"><b style="color:' + mcolor(p) + '">' + p + '%</b> of visits</div>' +
-      '<div class="s">' + g.visited + ' of ' + g.docs + ' doctors (<b style="color:' + mcolor(cov) + '">' + cov + '%</b>)</div></div>';
+      '<div class="s">' + g.visited + ' of ' + g.docs + ' doctors (<b style="color:' + mcolor(cov, GOAL_COV) + '">' + cov + '%</b>)</div></div>';
   }
   function viewHome() {
     var s = stats(state.month);
@@ -88,9 +89,14 @@
       '<div class="bar"><i style="' + barFill(s.pct) + '"></i></div>' +
       '<div class="bigLbl" style="margin-top:9px">Remaining <b style="color:var(--ink)">' + s.remaining + '</b> visits</div></div>';
     html += '<div class="sectionTitle"><i></i>Coverage</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.cov) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov) + '">' + s.cov + '%</div>' +
+    html += '<div class="card"><div class="ring">' + ring(s.cov, GOAL_COV) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov, GOAL_COV) + '">' + s.cov + '%</div>' +
       '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors visited</div></div></div>' +
       '<div class="legend"><span><i style="background:var(--brand)"></i>Visited</span><span><i style="background:var(--bad)"></i>Not visited (' + (s.doctors - s.visited) + ')</span></div></div>';
+    html += '<div class="sectionTitle"><i></i>Your list</div>';
+    html += '<div class="card"><div class="big"><span class="bigNum" style="font-size:36px">' + s.doctors + '</span><span class="bigOf">doctors</span></div>' +
+      '<div class="statRow"><span>Gyna</span><b>' + s.gyn.docs + '</b></div>' +
+      '<div class="statRow"><span>Derma</span><b>' + s.derm.docs + '</b></div>' +
+      '<div class="hint">Targets add up to ' + s.target + ' visits this month</div></div>';
     html += '<div class="sectionTitle alt"><i></i>By speciality</div>';
     html += '<div class="grid2">' + mini('Gyna', s.gyn) + mini('Derma', s.derm) + '</div>';
     html += '<div class="card"><h2>Recent visits</h2>';
@@ -123,7 +129,7 @@
       return a.name.localeCompare(b.name, 'ar');
     });
     var html = '<input class="search" id="lSearch" placeholder="Search doctors…" value="' + esc(state.lQuery) + '">';
-    html += '<div class="hint" style="margin:0 0 8px">Tap ＋ Log to count today\'s visit in one tap. Blue = visited, red = not visited yet.</div>';
+    html += '<div class="hint" style="margin:0 0 8px">Tap ＋ Log to count today\'s visit in one tap. Yellow = visited, red = not visited yet.</div>';
     html += '<div class="listCard">';
     if (!list.length) html += '<div class="empty">No doctors</div>';
     else list.forEach(function (d) { html += doctorRow(d, map, 'log'); });
@@ -151,9 +157,9 @@
     html += '</div>';
     return html;
   }
-  function ring(p, color) {
+  function ring(p, goal) {
     var r = 34, c = 2 * Math.PI * r, off = c * (1 - Math.min(100, Math.max(0, p)) / 100);
-    var col = color || mcolor(p);
+    var col = mcolor(p, goal);
     return '<svg width="86" height="86" viewBox="0 0 86 86"><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="#1b2b2d" stroke-width="9"/>' +
       '<circle cx="43" cy="43" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 43 43)"/></svg>';
   }
@@ -162,14 +168,14 @@
     var gynCov = pctOf(s.gyn.visited, s.gyn.docs), dermCov = pctOf(s.derm.visited, s.derm.docs);
     var html = '';
     html += '<div class="sectionTitle"><i></i>Coverage — how many doctors you have seen</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.cov) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov) + '">' + s.cov + '%</div>' +
+    html += '<div class="card"><div class="ring">' + ring(s.cov, GOAL_COV) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov, GOAL_COV) + '">' + s.cov + '%</div>' +
       '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors</div></div></div>' +
       '<div class="statRow"><span>Visited</span><b style="color:var(--brand)">' + s.visited + '</b></div>' +
       '<div class="statRow"><span>Not visited</span><b style="color:var(--bad)">' + (s.doctors - s.visited) + '</b></div></div>';
     html += '<div class="grid2"><div class="mini"><div class="t">Gyna</div><div class="v">' + s.gyn.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.gyn.docs + '</span></div>' +
-      '<div class="bar"><i style="' + barFill(gynCov) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(gynCov) + '">' + gynCov + '%</b> coverage</div></div>' +
+      '<div class="bar"><i style="' + barFill(gynCov, GOAL_COV) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(gynCov, GOAL_COV) + '">' + gynCov + '%</b> coverage</div></div>' +
       '<div class="mini"><div class="t">Derma</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
-      '<div class="bar"><i style="' + barFill(dermCov) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(dermCov) + '">' + dermCov + '%</b> coverage</div></div></div>';
+      '<div class="bar"><i style="' + barFill(dermCov, GOAL_COV) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(dermCov, GOAL_COV) + '">' + dermCov + '%</b> coverage</div></div></div>';
     html += '<div class="sectionTitle alt"><i></i>Frequency — how many times you visited</div>';
     html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.pct) + '">' + s.done + '</div>' +
       '<div class="bigLbl">of ' + s.target + ' visits · ' + s.pct + '%</div></div></div>' +
