@@ -65,41 +65,47 @@
   function closeSheet() { $('#sheetWrap').hidden = true; $('#sheet').innerHTML = ''; document.body.style.overflow = ''; }
 
   function mini(label, g) {
-    var p = pctOf(g.done, g.target);
-    return '<div class="mini"><div class="t">' + label + '</div><div class="v">' + g.done + ' <span style="font-size:14px;color:var(--muted)">/ ' + g.target + '</span></div><div class="s">' + p + '% · ' + g.docs + ' دكتور</div><div class="bar"><i style="width:' + p + '%"></i></div></div>';
+    var p = pctOf(g.done, g.target), cov = g.docs ? Math.round(g.visited / g.docs * 100) : 0;
+    return '<div class="mini"><div class="t">' + label + '</div><div class="v">' + g.done + ' <span style="font-size:14px;color:var(--muted)">/ ' + g.target + '</span></div>' +
+      '<div class="bar"><i style="width:' + p + '%"></i></div>' +
+      '<div class="s" style="margin-top:7px">' + p + '% من الزيارات</div>' +
+      '<div class="s">' + g.visited + ' من ' + g.docs + ' دكتور (' + cov + '%)</div></div>';
   }
-
   function viewHome() {
     var s = stats(state.month);
     var byId = {}; state.doctors.forEach(function (d) { byId[d.id] = d; });
     var recent = monthVisits(state.month).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 5);
-    var html = '<div class="card"><h2>زيارات ' + esc(monthLabel(state.month)) + '</h2>';
-    html += '<div class="big"><span class="bigNum">' + s.done + '</span><span class="bigOf">/ ' + s.target + '</span></div>';
-    html += '<div class="bar"><i style="width:' + Math.min(100, s.pct) + '%"></i></div>';
-    html += '<div class="bigLbl">التغطية ' + s.pct + '% · متبقي <b>' + s.remaining + '</b> زيارة</div>';
-    html += '<div class="seedNote">دكاترة تمت زيارتهم هذا الشهر: <b>' + s.visited + '</b> من ' + s.doctors + ' (' + s.cov + '%) · لم تتم زيارتهم: <b>' + (s.doctors - s.visited) + '</b></div></div>';
+    var html = '';
+    html += '<div class="sectionTitle"><i></i>هدف ' + esc(monthLabel(state.month)) + '</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum">' + s.done + '</div>' +
+      '<div class="bigLbl">من <b>' + s.target + '</b> زيارة · ' + s.pct + '%</div></div></div>' +
+      '<div class="bar"><i style="width:' + Math.min(100, s.pct) + '%"></i></div>' +
+      '<div class="bigLbl" style="margin-top:9px">متبقي <b style="color:var(--ink)">' + s.remaining + '</b> زيارة</div></div>';
+    html += '<div class="sectionTitle"><i></i>التغطية</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.cov, 'var(--good)') + '<div><div class="bigNum" style="font-size:36px">' + s.cov + '%</div>' +
+      '<div class="bigLbl">' + s.visited + ' من ' + s.doctors + ' دكتور تمت زيارتهم</div></div></div>' +
+      '<div class="legend"><span><i style="background:var(--good)"></i>تمت زيارته</span><span><i style="background:var(--bad)"></i>لم تتم زيارته (' + (s.doctors - s.visited) + ')</span></div></div>';
+    html += '<div class="sectionTitle alt"><i></i>التقسيم حسب التخصص</div>';
     html += '<div class="grid2">' + mini('نسا', s.gyn) + mini('جلدية', s.derm) + '</div>';
     html += '<div class="card"><h2>آخر الزيارات</h2>';
     if (!recent.length) html += '<div class="empty">لا توجد زيارات مسجلة هذا الشهر</div>';
     else recent.forEach(function (v) {
       var d = byId[v.doctorId]; if (!d) return;
-      html += '<div class="row"><div class="grow"><div class="nm">' + esc(d.name) + '</div><div class="sub">' + esc(fmtDate(v.date)) + (v.seed ? ' · مرحّل' : '') + '</div></div><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span></div>';
+      html += '<div class="row st-ok"><div class="grow"><div class="nm">' + esc(d.name) + '</div><div class="sub">' + esc(fmtDate(v.date)) + (v.seed ? ' · مرحّل' : '') + '</div></div><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span></div>';
     });
     html += '</div>';
     return html;
   }
-
   function doctorRow(d, map, mode) {
     var done = map[d.id] || 0, p = pctOf(done, d.target);
     var cls = done >= d.target && d.target > 0 ? 'done' : (done === 0 ? 'none' : '');
     var right = mode === 'log'
       ? '<button class="pill ' + cls + '" data-act="log" data-id="' + d.id + '">＋ سجّل</button>'
       : '<span class="pill ' + cls + '">' + done + ' من ' + d.target + '</span>';
-    return '<div class="row" data-act="openDoctor" data-id="' + d.id + '"><div class="grow"><div class="nm">' + esc(d.name) + '</div>' +
+    return '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '" data-act="openDoctor" data-id="' + d.id + '"><div class="grow"><div class="nm">' + esc(d.name) + '</div>' +
       '<div class="sub"><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span> · متبقي ' + Math.max(0, d.target - done) + '</div>' +
       '<div class="bar" style="height:5px;margin-top:6px"><i style="width:' + p + '%"></i></div></div>' + right + '</div>';
   }
-
   function viewLog() {
     var map = doneMap(state.month), q = state.lQuery.trim().toLowerCase();
     var list = state.doctors.filter(function (d) { return !q || d.name.toLowerCase().indexOf(q) >= 0; });
@@ -111,7 +117,7 @@
       return a.name.localeCompare(b.name, 'ar');
     });
     var html = '<input class="search" id="lSearch" placeholder="دوّر على دكتور…" value="' + esc(state.lQuery) + '">';
-    html += '<div class="hint" style="margin:0 0 8px">دوس «＋ سجّل» عشان تحسب زيارة النهاردة بضغطة واحدة.</div>';
+    html += '<div class="hint" style="margin:0 0 8px">دوس «＋ سجّل» عشان تحسب زيارة النهاردة بضغطة واحدة. الأخضر اتزار، الأحمر لسه.</div>';
     html += '<div class="listCard">';
     if (!list.length) html += '<div class="empty">لا يوجد دكاترة</div>';
     else list.forEach(function (d) { html += doctorRow(d, map, 'log'); });
@@ -119,8 +125,7 @@
     return html;
   }
 
-  function chip(f, label) { return '<button class="chip ' + (state.dFilter === f ? 'on' : '') + '" data-act="filter" data-f="' + f + '">' + label + '</button>'; }
-
+  function chip(f, label, kind) { return '<button class="chip ' + (state.dFilter === f ? 'on ' + (kind || '') : '') + '" data-act="filter" data-f="' + f + '">' + label + '</button>'; }
   function viewDoctors() {
     var map = doneMap(state.month), s = stats(state.month), q = state.dQuery.trim().toLowerCase();
     var list = state.doctors.filter(function (d) {
@@ -132,7 +137,7 @@
     });
     list.sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
     var html = '<input class="search" id="dSearch" placeholder="بحث بالاسم…" value="' + esc(state.dQuery) + '">';
-    html += '<div class="chips">' + chip('all', 'الكل (' + s.doctors + ')') + chip('none', 'لم تتم زيارتهم (' + (s.doctors - s.visited) + ')') + chip('done', 'تمت زيارتهم (' + s.visited + ')') + '</div>';
+    html += '<div class="chips">' + chip('all', 'الكل (' + s.doctors + ')') + chip('done', '✓ تمت زيارتهم (' + s.visited + ')', 'good') + chip('none', '✕ لم تتم زيارتهم (' + (s.doctors - s.visited) + ')', 'bad') + '</div>';
     html += '<button class="btn ghost" data-act="addDoctor" style="margin-bottom:12px">＋ إضافة دكتور</button>';
     html += '<div class="listCard">';
     if (!list.length) html += '<div class="empty">مفيش نتائج</div>';
@@ -140,21 +145,31 @@
     html += '</div>';
     return html;
   }
-
-  function ring(p) {
-    var r = 34, c = 2 * Math.PI * r, off = c * (1 - p / 100);
-    return '<svg width="86" height="86" viewBox="0 0 86 86"><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="#e8eeee" stroke-width="9"/>' +
-      '<circle cx="43" cy="43" r="' + r + '" fill="none" stroke="#0f766e" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 43 43)"/></svg>';
+  function ring(p, color) {
+    var r = 34, c = 2 * Math.PI * r, off = c * (1 - Math.min(100, Math.max(0, p)) / 100);
+    var col = color || 'var(--brand)';
+    return '<svg width="86" height="86" viewBox="0 0 86 86"><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="#1b2b2d" stroke-width="9"/>' +
+      '<circle cx="43" cy="43" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 43 43)"/></svg>';
   }
-
   function viewCoverage() {
     var s = stats(state.month), map = doneMap(state.month);
-    var html = '<div class="card"><h2>التغطية الكلية — ' + esc(monthLabel(state.month)) + '</h2>';
-    html += '<div class="ring">' + ring(s.cov) + '<div><div class="bigNum" style="font-size:34px">' + s.cov + '%</div><div class="bigLbl">' + s.visited + ' من ' + s.doctors + ' دكتور تمت زيارتهم</div></div></div>';
-    html += '<div class="statRow"><span>زيارات مسجلة</span><b>' + s.done + '</b></div>';
-    html += '<div class="statRow"><span>الهدف الشهري</span><b>' + s.target + '</b></div>';
-    html += '<div class="statRow"><span>متبقي</span><b>' + s.remaining + ' زيارة</b></div>';
-    html += '<div class="statRow"><span>متوسط الزيارات للدكتور اللي تمت زيارته</span><b>' + (s.visited ? (s.done / s.visited).toFixed(1) : '0') + '</b></div></div>';
+    var html = '';
+    html += '<div class="sectionTitle"><i></i>التغطية — كم دكتور شفته</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.cov, 'var(--good)') + '<div><div class="bigNum" style="font-size:36px">' + s.cov + '%</div>' +
+      '<div class="bigLbl">' + s.visited + ' من ' + s.doctors + ' دكتور</div></div></div>' +
+      '<div class="statRow"><span>تمت زيارتهم</span><b style="color:var(--good)">' + s.visited + '</b></div>' +
+      '<div class="statRow"><span>لم تتم زيارتهم</span><b style="color:var(--bad)">' + (s.doctors - s.visited) + '</b></div></div>';
+    html += '<div class="grid2"><div class="mini"><div class="t">نسا</div><div class="v">' + s.gyn.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.gyn.docs + '</span></div>' +
+      '<div class="bar"><i style="width:' + pctOf(s.gyn.visited, s.gyn.docs) + '%"></i></div><div class="s" style="margin-top:7px">' + pctOf(s.gyn.visited, s.gyn.docs) + '% تغطية</div></div>' +
+      '<div class="mini"><div class="t">جلدية</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
+      '<div class="bar"><i style="width:' + pctOf(s.derm.visited, s.derm.docs) + '%"></i></div><div class="s" style="margin-top:7px">' + pctOf(s.derm.visited, s.derm.docs) + '% تغطية</div></div></div>';
+    html += '<div class="sectionTitle alt"><i></i>التكرار — كم مرة زرت</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="font-size:36px">' + s.done + '</div>' +
+      '<div class="bigLbl">من ' + s.target + ' زيارة · ' + s.pct + '%</div></div></div>' +
+      '<div class="statRow"><span>زيارات مسجلة</span><b>' + s.done + '</b></div>' +
+      '<div class="statRow"><span>الهدف الشهري</span><b>' + s.target + '</b></div>' +
+      '<div class="statRow"><span>متبقي</span><b>' + s.remaining + ' زيارة</b></div>' +
+      '<div class="statRow"><span>متوسط الزيارات للدكتور اللي تمت زيارته</span><b>' + (s.visited ? (s.done / s.visited).toFixed(1) : '0') + '</b></div></div>';
     html += '<div class="grid2">' + mini('نسا', s.gyn) + mini('جلدية', s.derm) + '</div>';
     html += '<div class="card"><h2>التكرار مقابل هدف كل دكتور</h2>';
     var sorted = state.doctors.slice().sort(function (a, b) {
@@ -164,13 +179,12 @@
     if (!sorted.length) html += '<div class="empty">لا يوجد دكاترة</div>';
     sorted.forEach(function (d) {
       var done = map[d.id] || 0;
-      html += '<div class="row"><div class="grow"><div class="nm">' + esc(d.name) + '</div><div class="bar" style="height:5px;margin-top:6px"><i style="width:' + pctOf(done, d.target) + '%"></i></div></div>' +
-        '<span class="pill ' + (done >= d.target && d.target > 0 ? 'done' : (done === 0 ? 'none' : '')) + '">' + done + '/' + d.target + '</span></div>';
+      html += '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '"><div class="grow"><div class="nm">' + esc(d.name) + '</div><div class="bar" style="height:5px;margin-top:6px"><i style="width:' + pctOf(done, d.target) + '%"></i></div></div>' +
+        '<span class="pill ' + (done >= d.target && d.target > 0 ? 'done' : (done === 0 ? 'none' : '')) + '">' + done + ' من ' + d.target + '</span></div>';
     });
     html += '</div>';
     return html;
   }
-
   function viewEmpty() {
     return '<div class="card"><h2>ابدأ من الأول</h2>' +
       '<div class="hint">ضيف دكاترتك وحدّد هدف كل واحد، أو الصق ليستة جاهزة من الإعدادات. البيانات بتتحفظ على الجهاز ده بس.</div>' +

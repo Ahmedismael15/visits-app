@@ -1,4 +1,4 @@
-var CACHE = 'visits-v1';
+var CACHE = 'visits-v2';
 var ASSETS = [
   './',
   './index.html',
