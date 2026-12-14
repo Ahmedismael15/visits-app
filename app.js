@@ -201,8 +201,8 @@
     return html;
   }
   function viewStart() {
-    return '<div class="card"><h2>Add your list</h2>' +
-      '<div class="hint">This app tracks your monthly doctor visits: put your doctors in once, then tap to log a visit.</div>' +
+    return '<div class="card">' +
+      '<div class="hint" style="margin:0">This app tracks your monthly doctor visits: put your doctors in once, then tap to log a visit.</div>' +
       '<div class="field" style="margin-top:10px"><label>Paste from Excel or a CSV</label>' +
       '<textarea id="impText" placeholder="Dr Ahmed Ali,Gyna,2&#10;Dr Sara Hassan,Derma,1"></textarea></div>' +
       '<button class="btn" data-act="importRows">Add these doctors</button></div>' +
