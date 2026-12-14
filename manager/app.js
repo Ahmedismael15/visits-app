@@ -283,7 +283,7 @@
   function openAdd() {
     openSheet('<h3>Add a rep</h3>' +
       '<div class="card"><div class="hint">Paste the code a rep sends you on WhatsApp. Pasting the same rep again updates his numbers, it does not duplicate him.</div>' +
-      '<div class="field" style="margin-top:8px"><textarea id="teamText" placeholder="MYKPIS1.…"></textarea></div>' +
+      '<div class="field" style="margin-top:8px"><textarea id="teamText" placeholder="10 digits, or MYKPIS1.…"></textarea></div>' +
       '<button class="btn" data-act="addTeam">Add to team</button></div>' +
       '<button class="btn ghost" data-act="closeSheet">Cancel</button>');
   }
