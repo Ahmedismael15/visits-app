@@ -1,7 +1,9 @@
 (function () {
   'use strict';
   var STORE = 'visits_v1';
-  var MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  var MONTHS = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
+  var GOAL = 90; // a metric at 90% or above turns green
   var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
@@ -10,12 +12,16 @@
   function iso(d) { return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
   function monthLabel(m) { var p = m.split('-'); return MONTHS[parseInt(p[1], 10) - 1] + ' ' + p[0]; }
-  function specLabel(s) { return s === 'gyn' ? 'نسا' : 'جلدية'; }
+  function specLabel(s) { return s === 'gyn' ? 'Gyn' : 'Derm'; }
   function specFromRaw(s) { var t = String(s || '').toLowerCase(); if (t.indexOf('gyn') >= 0 || t.indexOf('نس') >= 0) return 'gyn'; return 'derm'; }
+
+  // colour rules: amber is the accent, green means "this metric is at 90% or above"
+  function mcolor(p) { return p >= GOAL ? 'var(--good)' : 'var(--brand)'; }
+  function barFill(p) { var w = Math.min(100, Math.max(0, p)); return 'width:' + w + '%;' + (p >= GOAL ? 'background:var(--good)' : ''); }
 
   function save() {
     try { localStorage.setItem(STORE, JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits })); }
-    catch (e) { toast('تعذر الحفظ على الجهاز'); }
+    catch (e) { toast('Could not save on this device'); }
   }
   function load() {
     try {
@@ -47,7 +53,7 @@
     return t;
   }
   function pctOf(done, target) { return target > 0 ? Math.min(100, Math.round(done / target * 100)) : 0; }
-  function fmtDate(d) { var p = String(d).split('-'); return p.length === 3 ? p[2] + ' ' + MONTHS[parseInt(p[1], 10) - 1] : d; }
+  function fmtDate(d) { var p = String(d).split('-'); return p.length === 3 ? p[2] + ' ' + MONTHS_SHORT[parseInt(p[1], 10) - 1] : d; }
 
   var toastTimer = null;
   function toast(msg, actionLabel, actionFn) {
@@ -67,31 +73,31 @@
   function mini(label, g) {
     var p = pctOf(g.done, g.target), cov = g.docs ? Math.round(g.visited / g.docs * 100) : 0;
     return '<div class="mini"><div class="t">' + label + '</div><div class="v">' + g.done + ' <span style="font-size:14px;color:var(--muted)">/ ' + g.target + '</span></div>' +
-      '<div class="bar"><i style="width:' + p + '%"></i></div>' +
-      '<div class="s" style="margin-top:7px">' + p + '% من الزيارات</div>' +
-      '<div class="s">' + g.visited + ' من ' + g.docs + ' دكتور (' + cov + '%)</div></div>';
+      '<div class="bar"><i style="' + barFill(p) + '"></i></div>' +
+      '<div class="s" style="margin-top:7px"><b style="color:' + mcolor(p) + '">' + p + '%</b> of visits</div>' +
+      '<div class="s">' + g.visited + ' of ' + g.docs + ' doctors (<b style="color:' + mcolor(cov) + '">' + cov + '%</b>)</div></div>';
   }
   function viewHome() {
     var s = stats(state.month);
     var byId = {}; state.doctors.forEach(function (d) { byId[d.id] = d; });
     var recent = monthVisits(state.month).slice().sort(function (a, b) { return a.date < b.date ? 1 : -1; }).slice(0, 5);
     var html = '';
-    html += '<div class="sectionTitle"><i></i>هدف ' + esc(monthLabel(state.month)) + '</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum">' + s.done + '</div>' +
-      '<div class="bigLbl">من <b>' + s.target + '</b> زيارة · ' + s.pct + '%</div></div></div>' +
-      '<div class="bar"><i style="width:' + Math.min(100, s.pct) + '%"></i></div>' +
-      '<div class="bigLbl" style="margin-top:9px">متبقي <b style="color:var(--ink)">' + s.remaining + '</b> زيارة</div></div>';
-    html += '<div class="sectionTitle"><i></i>التغطية</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.cov, 'var(--good)') + '<div><div class="bigNum" style="font-size:36px">' + s.cov + '%</div>' +
-      '<div class="bigLbl">' + s.visited + ' من ' + s.doctors + ' دكتور تمت زيارتهم</div></div></div>' +
-      '<div class="legend"><span><i style="background:var(--good)"></i>تمت زيارته</span><span><i style="background:var(--bad)"></i>لم تتم زيارته (' + (s.doctors - s.visited) + ')</span></div></div>';
-    html += '<div class="sectionTitle alt"><i></i>التقسيم حسب التخصص</div>';
-    html += '<div class="grid2">' + mini('نسا', s.gyn) + mini('جلدية', s.derm) + '</div>';
-    html += '<div class="card"><h2>آخر الزيارات</h2>';
-    if (!recent.length) html += '<div class="empty">لا توجد زيارات مسجلة هذا الشهر</div>';
+    html += '<div class="sectionTitle"><i></i>' + esc(monthLabel(state.month)) + ' target</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="color:' + mcolor(s.pct) + '">' + s.done + '</div>' +
+      '<div class="bigLbl">of <b>' + s.target + '</b> visits · ' + s.pct + '%</div></div></div>' +
+      '<div class="bar"><i style="' + barFill(s.pct) + '"></i></div>' +
+      '<div class="bigLbl" style="margin-top:9px">Remaining <b style="color:var(--ink)">' + s.remaining + '</b> visits</div></div>';
+    html += '<div class="sectionTitle"><i></i>Coverage</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.cov) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov) + '">' + s.cov + '%</div>' +
+      '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors visited</div></div></div>' +
+      '<div class="legend"><span><i style="background:var(--brand)"></i>Visited</span><span><i style="background:var(--bad)"></i>Not visited (' + (s.doctors - s.visited) + ')</span></div></div>';
+    html += '<div class="sectionTitle alt"><i></i>By speciality</div>';
+    html += '<div class="grid2">' + mini('Gyn', s.gyn) + mini('Derm', s.derm) + '</div>';
+    html += '<div class="card"><h2>Recent visits</h2>';
+    if (!recent.length) html += '<div class="empty">No visits logged this month</div>';
     else recent.forEach(function (v) {
       var d = byId[v.doctorId]; if (!d) return;
-      html += '<div class="row st-ok"><div class="grow"><div class="nm">' + esc(d.name) + '</div><div class="sub">' + esc(fmtDate(v.date)) + (v.seed ? ' · مرحّل' : '') + '</div></div><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span></div>';
+      html += '<div class="row st-ok"><div class="grow"><div class="nm" dir="auto">' + esc(d.name) + '</div><div class="sub">' + esc(fmtDate(v.date)) + (v.seed ? ' · carried over' : '') + '</div></div><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span></div>';
     });
     html += '</div>';
     return html;
@@ -100,11 +106,11 @@
     var done = map[d.id] || 0, p = pctOf(done, d.target);
     var cls = done >= d.target && d.target > 0 ? 'done' : (done === 0 ? 'none' : '');
     var right = mode === 'log'
-      ? '<button class="pill ' + cls + '" data-act="log" data-id="' + d.id + '">＋ سجّل</button>'
-      : '<span class="pill ' + cls + '">' + done + ' من ' + d.target + '</span>';
-    return '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '" data-act="openDoctor" data-id="' + d.id + '"><div class="grow"><div class="nm">' + esc(d.name) + '</div>' +
-      '<div class="sub"><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span> · متبقي ' + Math.max(0, d.target - done) + '</div>' +
-      '<div class="bar" style="height:5px;margin-top:6px"><i style="width:' + p + '%"></i></div></div>' + right + '</div>';
+      ? '<button class="pill ' + cls + '" data-act="log" data-id="' + d.id + '">＋ Log</button>'
+      : '<span class="pill ' + cls + '">' + done + ' of ' + d.target + '</span>';
+    return '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '" data-act="openDoctor" data-id="' + d.id + '"><div class="grow"><div class="nm" dir="auto">' + esc(d.name) + '</div>' +
+      '<div class="sub"><span class="tag ' + (d.speciality === 'derm' ? 'derm' : '') + '">' + specLabel(d.speciality) + '</span> · ' + Math.max(0, d.target - done) + ' left</div>' +
+      '<div class="bar" style="height:5px;margin-top:6px"><i style="' + barFill(p) + '"></i></div></div>' + right + '</div>';
   }
   function viewLog() {
     var map = doneMap(state.month), q = state.lQuery.trim().toLowerCase();
@@ -116,10 +122,10 @@
       if (pa !== pb) return pa - pb;
       return a.name.localeCompare(b.name, 'ar');
     });
-    var html = '<input class="search" id="lSearch" placeholder="دوّر على دكتور…" value="' + esc(state.lQuery) + '">';
-    html += '<div class="hint" style="margin:0 0 8px">دوس «＋ سجّل» عشان تحسب زيارة النهاردة بضغطة واحدة. الأخضر اتزار، الأحمر لسه.</div>';
+    var html = '<input class="search" id="lSearch" placeholder="Search doctors…" value="' + esc(state.lQuery) + '">';
+    html += '<div class="hint" style="margin:0 0 8px">Tap ＋ Log to count today\'s visit in one tap. Amber = visited, red = not visited yet.</div>';
     html += '<div class="listCard">';
-    if (!list.length) html += '<div class="empty">لا يوجد دكاترة</div>';
+    if (!list.length) html += '<div class="empty">No doctors</div>';
     else list.forEach(function (d) { html += doctorRow(d, map, 'log'); });
     html += '</div>';
     return html;
@@ -136,64 +142,65 @@
       return true;
     });
     list.sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
-    var html = '<input class="search" id="dSearch" placeholder="بحث بالاسم…" value="' + esc(state.dQuery) + '">';
-    html += '<div class="chips">' + chip('all', 'الكل (' + s.doctors + ')') + chip('done', '✓ تمت زيارتهم (' + s.visited + ')', 'good') + chip('none', '✕ لم تتم زيارتهم (' + (s.doctors - s.visited) + ')', 'bad') + '</div>';
-    html += '<button class="btn ghost" data-act="addDoctor" style="margin-bottom:12px">＋ إضافة دكتور</button>';
+    var html = '<input class="search" id="dSearch" placeholder="Search by name…" value="' + esc(state.dQuery) + '">';
+    html += '<div class="chips">' + chip('all', 'All (' + s.doctors + ')') + chip('done', '✓ Visited (' + s.visited + ')') + chip('none', '✕ Not visited (' + (s.doctors - s.visited) + ')', 'bad') + '</div>';
+    html += '<button class="btn ghost" data-act="addDoctor" style="margin-bottom:12px">＋ Add doctor</button>';
     html += '<div class="listCard">';
-    if (!list.length) html += '<div class="empty">مفيش نتائج</div>';
+    if (!list.length) html += '<div class="empty">No matches</div>';
     else list.forEach(function (d) { html += doctorRow(d, map, 'list'); });
     html += '</div>';
     return html;
   }
   function ring(p, color) {
     var r = 34, c = 2 * Math.PI * r, off = c * (1 - Math.min(100, Math.max(0, p)) / 100);
-    var col = color || 'var(--brand)';
+    var col = color || mcolor(p);
     return '<svg width="86" height="86" viewBox="0 0 86 86"><circle cx="43" cy="43" r="' + r + '" fill="none" stroke="#1b2b2d" stroke-width="9"/>' +
       '<circle cx="43" cy="43" r="' + r + '" fill="none" stroke="' + col + '" stroke-width="9" stroke-linecap="round" stroke-dasharray="' + c.toFixed(1) + '" stroke-dashoffset="' + off.toFixed(1) + '" transform="rotate(-90 43 43)"/></svg>';
   }
   function viewCoverage() {
     var s = stats(state.month), map = doneMap(state.month);
+    var gynCov = pctOf(s.gyn.visited, s.gyn.docs), dermCov = pctOf(s.derm.visited, s.derm.docs);
     var html = '';
-    html += '<div class="sectionTitle"><i></i>التغطية — كم دكتور شفته</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.cov, 'var(--good)') + '<div><div class="bigNum" style="font-size:36px">' + s.cov + '%</div>' +
-      '<div class="bigLbl">' + s.visited + ' من ' + s.doctors + ' دكتور</div></div></div>' +
-      '<div class="statRow"><span>تمت زيارتهم</span><b style="color:var(--good)">' + s.visited + '</b></div>' +
-      '<div class="statRow"><span>لم تتم زيارتهم</span><b style="color:var(--bad)">' + (s.doctors - s.visited) + '</b></div></div>';
-    html += '<div class="grid2"><div class="mini"><div class="t">نسا</div><div class="v">' + s.gyn.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.gyn.docs + '</span></div>' +
-      '<div class="bar"><i style="width:' + pctOf(s.gyn.visited, s.gyn.docs) + '%"></i></div><div class="s" style="margin-top:7px">' + pctOf(s.gyn.visited, s.gyn.docs) + '% تغطية</div></div>' +
-      '<div class="mini"><div class="t">جلدية</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
-      '<div class="bar"><i style="width:' + pctOf(s.derm.visited, s.derm.docs) + '%"></i></div><div class="s" style="margin-top:7px">' + pctOf(s.derm.visited, s.derm.docs) + '% تغطية</div></div></div>';
-    html += '<div class="sectionTitle alt"><i></i>التكرار — كم مرة زرت</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="font-size:36px">' + s.done + '</div>' +
-      '<div class="bigLbl">من ' + s.target + ' زيارة · ' + s.pct + '%</div></div></div>' +
-      '<div class="statRow"><span>زيارات مسجلة</span><b>' + s.done + '</b></div>' +
-      '<div class="statRow"><span>الهدف الشهري</span><b>' + s.target + '</b></div>' +
-      '<div class="statRow"><span>متبقي</span><b>' + s.remaining + ' زيارة</b></div>' +
-      '<div class="statRow"><span>متوسط الزيارات للدكتور اللي تمت زيارته</span><b>' + (s.visited ? (s.done / s.visited).toFixed(1) : '0') + '</b></div></div>';
-    html += '<div class="grid2">' + mini('نسا', s.gyn) + mini('جلدية', s.derm) + '</div>';
-    html += '<div class="card"><h2>التكرار مقابل هدف كل دكتور</h2>';
+    html += '<div class="sectionTitle"><i></i>Coverage — how many doctors you have seen</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.cov) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov) + '">' + s.cov + '%</div>' +
+      '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors</div></div></div>' +
+      '<div class="statRow"><span>Visited</span><b style="color:var(--brand)">' + s.visited + '</b></div>' +
+      '<div class="statRow"><span>Not visited</span><b style="color:var(--bad)">' + (s.doctors - s.visited) + '</b></div></div>';
+    html += '<div class="grid2"><div class="mini"><div class="t">Gyn</div><div class="v">' + s.gyn.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.gyn.docs + '</span></div>' +
+      '<div class="bar"><i style="' + barFill(gynCov) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(gynCov) + '">' + gynCov + '%</b> coverage</div></div>' +
+      '<div class="mini"><div class="t">Derm</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
+      '<div class="bar"><i style="' + barFill(dermCov) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(dermCov) + '">' + dermCov + '%</b> coverage</div></div></div>';
+    html += '<div class="sectionTitle alt"><i></i>Frequency — how many times you visited</div>';
+    html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.pct) + '">' + s.done + '</div>' +
+      '<div class="bigLbl">of ' + s.target + ' visits · ' + s.pct + '%</div></div></div>' +
+      '<div class="statRow"><span>Visits logged</span><b>' + s.done + '</b></div>' +
+      '<div class="statRow"><span>Monthly target</span><b>' + s.target + '</b></div>' +
+      '<div class="statRow"><span>Remaining</span><b>' + s.remaining + ' visits</b></div>' +
+      '<div class="statRow"><span>Average visits per visited doctor</span><b>' + (s.visited ? (s.done / s.visited).toFixed(1) : '0') + '</b></div></div>';
+    html += '<div class="grid2">' + mini('Gyn', s.gyn) + mini('Derm', s.derm) + '</div>';
+    html += '<div class="card"><h2>Frequency vs each doctor\'s target</h2>';
     var sorted = state.doctors.slice().sort(function (a, b) {
       var pa = a.target ? (map[a.id] || 0) / a.target : 1, pb = b.target ? (map[b.id] || 0) / b.target : 1;
       return pa - pb;
     });
-    if (!sorted.length) html += '<div class="empty">لا يوجد دكاترة</div>';
+    if (!sorted.length) html += '<div class="empty">No doctors</div>';
     sorted.forEach(function (d) {
       var done = map[d.id] || 0;
-      html += '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '"><div class="grow"><div class="nm">' + esc(d.name) + '</div><div class="bar" style="height:5px;margin-top:6px"><i style="width:' + pctOf(done, d.target) + '%"></i></div></div>' +
-        '<span class="pill ' + (done >= d.target && d.target > 0 ? 'done' : (done === 0 ? 'none' : '')) + '">' + done + ' من ' + d.target + '</span></div>';
+      html += '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '"><div class="grow"><div class="nm" dir="auto">' + esc(d.name) + '</div><div class="bar" style="height:5px;margin-top:6px"><i style="' + barFill(pctOf(done, d.target)) + '"></i></div></div>' +
+        '<span class="pill ' + (done >= d.target && d.target > 0 ? 'done' : (done === 0 ? 'none' : '')) + '">' + done + ' of ' + d.target + '</span></div>';
     });
     html += '</div>';
     return html;
   }
   function viewEmpty() {
-    return '<div class="card"><h2>ابدأ من الأول</h2>' +
-      '<div class="hint">ضيف دكاترتك وحدّد هدف كل واحد، أو الصق ليستة جاهزة من الإعدادات. البيانات بتتحفظ على الجهاز ده بس.</div>' +
-      '<button class="btn" data-act="addDoctor" style="margin-top:12px">＋ إضافة دكتور</button>' +
-      '<button class="btn ghost" data-act="settings" style="margin-top:8px">استيراد / استعادة</button></div>';
+    return '<div class="card"><h2>Start here</h2>' +
+      '<div class="hint">Add your doctors and set a target for each, or paste a ready list from Settings. Data is saved on this device only.</div>' +
+      '<button class="btn" data-act="addDoctor" style="margin-top:12px">＋ Add doctor</button>' +
+      '<button class="btn ghost" data-act="settings" style="margin-top:8px">Import / restore</button></div>';
   }
 
   function render() {
-    var titles = { home: 'الرئيسية', log: 'تسجيل زيارة', doctors: 'الدكاترة', coverage: 'التغطية' };
+    var titles = { home: 'Home', log: 'Log a visit', doctors: 'Doctors', coverage: 'Coverage' };
     $('#screenTitle').textContent = titles[state.tab] || '';
     $('#monthBtn').textContent = monthLabel(state.month) + ' ▾';
     var m = $('#main');
@@ -210,62 +217,62 @@
     if (!d) return;
     var map = doneMap(state.month), done = map[d.id] || 0;
     var hist = monthVisits(state.month).filter(function (v) { return v.doctorId === d.id; }).sort(function (a, b) { return a.date < b.date ? 1 : -1; });
-    var html = '<h3>' + esc(d.name) + '</h3>';
+    var html = '<h3 dir="auto">' + esc(d.name) + '</h3>';
     html += '<div class="card"><div class="big"><span class="bigNum" style="font-size:34px">' + done + '</span><span class="bigOf">/ ' + d.target + '</span></div>' +
-      '<div class="bar"><i style="width:' + pctOf(done, d.target) + '%"></i></div>' +
-      '<div class="bigLbl">متبقي ' + Math.max(0, d.target - done) + ' زيارة · ' + specLabel(d.speciality) + '</div>' +
-      '<button class="btn" data-act="log" data-id="' + d.id + '" style="margin-top:12px">＋ تسجيل زيارة النهاردة</button></div>';
-    html += '<div class="card"><h2>تعديل البيانات</h2>' +
-      '<div class="field"><label>الاسم</label><input id="edName" value="' + esc(d.name) + '"></div>' +
-      '<div class="inline"><div class="field"><label>التخصص</label><select id="edSpec"><option value="gyn"' + (d.speciality === 'gyn' ? ' selected' : '') + '>نسا</option><option value="derm"' + (d.speciality === 'derm' ? ' selected' : '') + '>جلدية</option></select></div>' +
-      '<div class="field"><label>الهدف الشهري</label><input id="edTarget" type="number" min="0" step="1" inputmode="numeric" value="' + d.target + '"></div></div>' +
-      '<button class="btn ghost" data-act="saveDoctor" data-id="' + d.id + '">حفظ التعديلات</button></div>';
-    html += '<div class="card"><h2>الزيارات (' + hist.length + ')</h2>';
-    if (!hist.length) html += '<div class="empty">لا زيارات مسجلة هذا الشهر</div>';
+      '<div class="bar"><i style="' + barFill(pctOf(done, d.target)) + '"></i></div>' +
+      '<div class="bigLbl">' + Math.max(0, d.target - done) + ' visits left · ' + specLabel(d.speciality) + '</div>' +
+      '<button class="btn" data-act="log" data-id="' + d.id + '" style="margin-top:12px">＋ Log today\'s visit</button></div>';
+    html += '<div class="card"><h2>Edit details</h2>' +
+      '<div class="field"><label>Name</label><input id="edName" dir="auto" value="' + esc(d.name) + '"></div>' +
+      '<div class="inline"><div class="field"><label>Speciality</label><select id="edSpec"><option value="gyn"' + (d.speciality === 'gyn' ? ' selected' : '') + '>Gyn</option><option value="derm"' + (d.speciality === 'derm' ? ' selected' : '') + '>Derm</option></select></div>' +
+      '<div class="field"><label>Monthly target</label><input id="edTarget" type="number" min="0" step="1" inputmode="numeric" value="' + d.target + '"></div></div>' +
+      '<button class="btn ghost" data-act="saveDoctor" data-id="' + d.id + '">Save changes</button></div>';
+    html += '<div class="card"><h2>Visits (' + hist.length + ')</h2>';
+    if (!hist.length) html += '<div class="empty">No visits logged this month</div>';
     hist.forEach(function (v) {
-      html += '<div class="row"><div class="grow"><div class="nm" style="font-size:14px">' + esc(fmtDate(v.date)) + (v.seed ? ' <span class="tag">مرحّل</span>' : '') + '</div></div>' +
-        '<button class="btn small danger" data-act="delVisit" data-id="' + v.id + '">حذف</button></div>';
+      html += '<div class="row"><div class="grow"><div class="nm" style="font-size:14px">' + esc(fmtDate(v.date)) + (v.seed ? ' <span class="tag">carried over</span>' : '') + '</div></div>' +
+        '<button class="btn small danger" data-act="delVisit" data-id="' + v.id + '">Delete</button></div>';
     });
     html += '</div>';
-    html += '<button class="btn danger" data-act="delDoctor" data-id="' + d.id + '">حذف الدكتور وكل زياراته</button>';
-    html += '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">إغلاق</button>';
+    html += '<button class="btn danger" data-act="delDoctor" data-id="' + d.id + '">Delete doctor and all their visits</button>';
+    html += '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Close</button>';
     openSheet(html);
   }
 
   function openAddDoctor() {
-    openSheet('<h3>إضافة دكتور</h3><div class="card">' +
-      '<div class="field"><label>الاسم</label><input id="nName" placeholder="اسم الدكتور أو المركز"></div>' +
-      '<div class="inline"><div class="field"><label>التخصص</label><select id="nSpec"><option value="gyn">نسا</option><option value="derm">جلدية</option></select></div>' +
-      '<div class="field"><label>الهدف الشهري</label><input id="nTarget" type="number" min="1" step="1" inputmode="numeric" value="1"></div></div>' +
-      '<button class="btn" data-act="createDoctor">إضافة</button></div>' +
-      '<button class="btn ghost" data-act="closeSheet">إلغاء</button>');
+    openSheet('<h3>Add doctor</h3><div class="card">' +
+      '<div class="field"><label>Name</label><input id="nName" dir="auto" placeholder="Doctor or clinic name"></div>' +
+      '<div class="inline"><div class="field"><label>Speciality</label><select id="nSpec"><option value="gyn">Gyn</option><option value="derm">Derm</option></select></div>' +
+      '<div class="field"><label>Monthly target</label><input id="nTarget" type="number" min="1" step="1" inputmode="numeric" value="1"></div></div>' +
+      '<button class="btn" data-act="createDoctor">Add</button></div>' +
+      '<button class="btn ghost" data-act="closeSheet">Cancel</button>');
   }
 
   function openMonth() {
-    openSheet('<h3>الشهر</h3><div class="card" style="text-align:center">' +
+    openSheet('<h3>Month</h3><div class="card" style="text-align:center">' +
       '<div style="font-size:20px;font-weight:800;margin-bottom:12px">' + esc(monthLabel(state.month)) + '</div>' +
-      '<div class="inline"><button class="btn ghost" data-act="shiftMonth" data-n="-1">الشهر السابق</button>' +
-      '<button class="btn ghost" data-act="shiftMonth" data-n="1">الشهر التالي</button></div>' +
-      '<button class="btn ghost" data-act="nowMonth" style="margin-top:8px">الشهر الحالي</button></div>' +
-      '<button class="btn ghost" data-act="closeSheet">إغلاق</button>');
+      '<div class="inline"><button class="btn ghost" data-act="shiftMonth" data-n="-1">Previous month</button>' +
+      '<button class="btn ghost" data-act="shiftMonth" data-n="1">Next month</button></div>' +
+      '<button class="btn ghost" data-act="nowMonth" style="margin-top:8px">This month</button></div>' +
+      '<button class="btn ghost" data-act="closeSheet">Close</button>');
   }
 
   function openSettings() {
     var data = JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits });
-    var html = '<h3>النسخ الاحتياطي والاستيراد</h3>';
-    html += '<div class="card"><h2>نسخة احتياطية (نص)</h2><div class="hint">انسخ النص ده واحفظه في مكان آمن.</div>' +
+    var html = '<h3>Backup and import</h3>';
+    html += '<div class="card"><h2>Backup (text)</h2><div class="hint">Copy this text and keep it somewhere safe.</div>' +
       '<div class="field" style="margin-top:8px"><textarea id="backupText" readonly>' + esc(data) + '</textarea></div>' +
-      '<div class="inline"><button class="btn ghost" data-act="copyBackup">نسخ</button><button class="btn ghost" data-act="shareBackup">مشاركة</button></div></div>';
-    html += '<div class="card"><h2>استعادة / استيراد</h2><div class="hint">الصق نسخة احتياطية (JSON)، أو ليستة دكاترة سطر لكل واحد: الاسم، التخصص، الهدف.</div>' +
+      '<div class="inline"><button class="btn ghost" data-act="copyBackup">Copy</button><button class="btn ghost" data-act="shareBackup">Share</button></div></div>';
+    html += '<div class="card"><h2>Restore / import</h2><div class="hint">Paste a backup (JSON), or a doctor list with one doctor per line: name, speciality, target.</div>' +
       '<div class="field" style="margin-top:8px"><textarea id="restoreText" placeholder=\'{"v":1,"doctors":[...],"visits":[...]}\'></textarea></div>' +
-      '<button class="btn" data-act="restore">استعادة</button>' +
-      '<div class="hint" style="margin-top:8px">لو النص ليستة دكاترة بس، بيتضافوا للموجود من غير مسح.</div></div>';
-    html += '<div class="card"><h2>البيانات</h2>' +
-      '<div class="statRow"><span>عدد الدكاترة</span><b>' + state.doctors.length + '</b></div>' +
-      '<div class="statRow"><span>عدد الزيارات المسجلة</span><b>' + state.visits.length + '</b></div>' +
-      '<div class="hint">كل البيانات محفوظة على جهازك بس.</div>' +
-      '<button class="btn danger" data-act="wipe" style="margin-top:10px">مسح كل البيانات</button></div>';
-    html += '<button class="btn ghost" data-act="closeSheet">إغلاق</button>';
+      '<button class="btn" data-act="restore">Restore</button>' +
+      '<div class="hint" style="margin-top:8px">If the text is only a list of doctors, they are added to the ones you already have.</div></div>';
+    html += '<div class="card"><h2>Data</h2>' +
+      '<div class="statRow"><span>Doctors</span><b>' + state.doctors.length + '</b></div>' +
+      '<div class="statRow"><span>Visits logged</span><b>' + state.visits.length + '</b></div>' +
+      '<div class="hint">All data is saved on your device only.</div>' +
+      '<button class="btn danger" data-act="wipe" style="margin-top:10px">Erase all data</button></div>';
+    html += '<button class="btn ghost" data-act="closeSheet">Close</button>';
     openSheet(html);
   }
 
@@ -274,7 +281,7 @@
     if (!d) return;
     var v = { id: uid(), doctorId: id, date: iso(new Date()), seed: 0 };
     state.visits.push(v); save(); closeSheet(); render();
-    toast('تم تسجيل زيارة: ' + d.name, 'تراجع', function () {
+    toast('Visit logged: ' + d.name, 'Undo', function () {
       state.visits = state.visits.filter(function (x) { return x.id !== v.id; });
       save(); render();
     });
@@ -287,13 +294,13 @@
 
   function parseImport(text) {
     var t = String(text || '').trim();
-    if (!t) return { error: 'مفيش نص' };
+    if (!t) return { error: 'there is no text' };
     if (t.charAt(0) === '{' || t.charAt(0) === '[') {
       var o;
-      try { o = JSON.parse(t); } catch (e) { return { error: 'صيغة JSON غير سليمة' }; }
+      try { o = JSON.parse(t); } catch (e) { return { error: 'the JSON is not valid' }; }
       if (Array.isArray(o)) return { doctors: o.map(mapDoctor) };
       if (o && Array.isArray(o.doctors)) return { full: { doctors: o.doctors.map(mapDoctor), visits: (o.visits || []).filter(function (v) { return v && v.doctorId; }).map(function (v) { return { id: v.id || uid(), doctorId: v.doctorId, date: v.date || iso(new Date()), seed: v.seed ? 1 : 0 }; }) } };
-      return { error: 'الصيغة غير معروفة' };
+      return { error: 'the format is not recognised' };
     }
     var docs = [];
     t.split(/\r?\n/).forEach(function (line) {
@@ -302,7 +309,7 @@
       if (!p.length) return;
       docs.push({ id: uid(), name: p[0], speciality: specFromRaw(p[1] || ''), target: Math.max(1, parseInt(p[2], 10) || 1) });
     });
-    if (!docs.length) return { error: 'مفيش سطور مفهومة' };
+    if (!docs.length) return { error: 'there are no readable lines' };
     return { doctors: docs };
   }
 
@@ -310,7 +317,7 @@
     var txt = $('#restoreText');
     if (!txt) return;
     var r = parseImport(txt.value);
-    if (r.error) { toast('مش فاهم النص: ' + r.error); return; }
+    if (r.error) { toast('Could not read that text: ' + r.error); return; }
     if (r.full) {
       state.doctors = r.full.doctors;
       state.visits = r.full.visits;
@@ -319,22 +326,22 @@
       state.doctors.forEach(function (d) { known[d.name] = 1; });
       var added = 0;
       r.doctors.forEach(function (d) { if (!known[d.name]) { state.doctors.push(d); added++; } });
-      toast('تمت إضافة ' + added + ' دكتور');
+      toast('Added ' + added + ' doctors');
     }
     save(); closeSheet(); render();
-    toast('تمت الاستعادة');
+    toast('Restored');
   }
 
   function copyText(text) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(function () { toast('تم النسخ'); }, function () { fallbackCopy(text); });
+      navigator.clipboard.writeText(text).then(function () { toast('Copied'); }, function () { fallbackCopy(text); });
     } else fallbackCopy(text);
   }
   function fallbackCopy(text) {
     var ta = document.createElement('textarea');
     ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
     document.body.appendChild(ta); ta.select();
-    try { document.execCommand('copy'); toast('تم النسخ'); } catch (e) { toast('اختار النص وانسخه يدوي'); }
+    try { document.execCommand('copy'); toast('Copied'); } catch (e) { toast('Select the text and copy it by hand'); }
     document.body.removeChild(ta);
   }
 
@@ -346,9 +353,9 @@
     if (act === 'filter') { state.dFilter = node.getAttribute('data-f'); render(); return; }
     if (act === 'createDoctor') {
       var name = ($('#nName') || {}).value || '';
-      if (!name.trim()) { toast('اكتب الاسم'); return; }
+      if (!name.trim()) { toast('Type a name'); return; }
       state.doctors.push({ id: uid(), name: name.trim(), speciality: ($('#nSpec') || {}).value === 'derm' ? 'derm' : 'gyn', target: Math.max(1, parseInt(($('#nTarget') || {}).value, 10) || 1) });
-      save(); closeSheet(); render(); toast('تمت إضافة الدكتور'); return;
+      save(); closeSheet(); render(); toast('Doctor added'); return;
     }
     if (act === 'saveDoctor') {
       var d = state.doctors.filter(function (x) { return x.id === id; })[0];
@@ -357,7 +364,7 @@
       d.name = nm.trim() || d.name;
       d.speciality = ($('#edSpec') || {}).value === 'derm' ? 'derm' : 'gyn';
       d.target = Math.max(0, parseInt(($('#edTarget') || {}).value, 10) || 0);
-      save(); closeSheet(); render(); toast('تم الحفظ'); return;
+      save(); closeSheet(); render(); toast('Saved'); return;
     }
     if (act === 'delVisit') {
       state.visits = state.visits.filter(function (v) { return v.id !== id; });
@@ -366,10 +373,10 @@
     if (act === 'delDoctor') {
       var dd = state.doctors.filter(function (x) { return x.id === id; })[0];
       if (!dd) return;
-      if (!confirm('تحذف ' + dd.name + ' وكل زياراته؟')) return;
+      if (!confirm('Delete ' + dd.name + ' and all their visits?')) return;
       state.doctors = state.doctors.filter(function (x) { return x.id !== id; });
       state.visits = state.visits.filter(function (v) { return v.doctorId !== id; });
-      save(); closeSheet(); render(); toast('تم الحذف'); return;
+      save(); closeSheet(); render(); toast('Deleted'); return;
     }
     if (act === 'closeSheet') { closeSheet(); return; }
     if (act === 'shiftMonth') {
@@ -382,15 +389,15 @@
     if (act === 'copyBackup') { copyText($('#backupText').value); return; }
     if (act === 'shareBackup') {
       var txt = $('#backupText').value;
-      if (navigator.share) navigator.share({ title: 'نسخة احتياطية - الزيارات', text: txt }).catch(function () {});
+      if (navigator.share) navigator.share({ title: 'Backup - Visits', text: txt }).catch(function () {});
       else copyText(txt);
       return;
     }
     if (act === 'restore') { doRestore(); return; }
     if (act === 'wipe') {
-      if (!confirm('هتمسح كل الدكاترة والزيارات من الجهاز. متأكد؟')) return;
+      if (!confirm('This erases every doctor and visit from this device. Are you sure?')) return;
       state.doctors = []; state.visits = [];
-      save(); closeSheet(); render(); toast('تم المسح'); return;
+      save(); closeSheet(); render(); toast('Erased'); return;
     }
   }
 
@@ -453,13 +460,14 @@
     if (h.indexOf('#seed=') === 0) {
       applySeed(h.slice(6)).then(function (ok) {
         if (history.replaceState) history.replaceState(null, '', location.pathname + location.search);
-        if (ok) { render(); toast('تم تحميل الليستة: ' + state.doctors.length + ' دكتور'); }
-        else toast('تعذر تحميل الليستة من اللينك');
+        if (ok) { render(); toast('List loaded: ' + state.doctors.length + ' doctors'); }
+        else toast('Could not load the list from the link');
       });
     }
-    if ('serviceWorker' in navigator) {
+    if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
       window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
     }
   }
+
   boot();
 })();
