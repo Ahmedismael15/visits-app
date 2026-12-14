@@ -1,0 +1,39 @@
+<!DOCTYPE html>
+<html lang="en" dir="ltr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>My KPIs — Manager</title>
+<meta name="description" content="Team view for My KPIs">
+<meta name="theme-color" content="#0a1416">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="KPIs Manager">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="manager.css?v=1">
+</head>
+<body>
+<div id="app">
+  <header class="top">
+    <div class="top-main">
+      <h1 id="screenTitle">Team</h1>
+      <button class="monthBtn" id="subtitle" type="button" disabled></button>
+    </div>
+    <button class="iconBtn" id="addBtn" type="button" aria-label="Add a rep">＋</button>
+  </header>
+
+  <main id="main"></main>
+
+  <div class="sheetWrap" id="sheetWrap" hidden>
+    <div class="sheetBackdrop" id="sheetBackdrop"></div>
+    <div class="sheet" id="sheet" role="dialog" aria-modal="true"></div>
+  </div>
+
+  <div class="toast" id="toast" hidden><span id="toastText"></span><button id="toastAction" type="button" hidden></button></div>
+</div>
+<script src="app.js?v=1"></script>
+</body>
+</html>
