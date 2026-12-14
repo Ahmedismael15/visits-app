@@ -40,20 +40,6 @@
     try { localStorage.setItem(TEAM, JSON.stringify(o)); }
     catch (e) { toast('Could not save on this device'); }
   }
-  // the team the manager gave us, listed from the start
-  var DEFAULT_ROSTER = ['Ahmed Ismael', 'Ashrakat Mohamed', 'Rawan Amr', 'Ahmed Amr'];
-  function seedRoster() {
-    var team = loadTeam();
-    if (team.seeded) return;
-    DEFAULT_ROSTER.forEach(function (name) {
-      if (findRepKey(team, name)) return;
-      var key = normName(name);
-      if (!team.reps[key]) team.reps[key] = { name: name, m: '', t: 0, d: [] };
-    });
-    team.seeded = true;
-    saveTeam(team);
-  }
-
   function repStats(rep) {
     var total = rep.d.length, visited = 0, complete = 0, visits = 0, target = 0;
     rep.d.forEach(function (x) {
@@ -156,13 +142,28 @@
     });
     return out;
   }
+  // first run: ask for the team once, keep it on this device only
+  function openSetup(prefill) {
+    openSheet('<h3>Your team</h3>' +
+      '<div class="card"><h2>Add your reps once</h2>' +
+      '<div class="hint">One name per line. This stays on this phone, it is not published anywhere. Every rep then appears in the list from the start and his numbers fill in when he sends his code.</div>' +
+      '<div class="field" style="margin-top:8px"><textarea id="rosterText" placeholder="One name per line">' + esc(prefill || '') + '</textarea></div>' +
+      '<button class="btn" data-act="saveSetup">Save team</button></div>' +
+      '<button class="btn ghost" data-act="skipSetup">Skip for now</button>');
+  }
+  function markSetup() {
+    var team = loadTeam();
+    team.setupDone = true;
+    saveTeam(team);
+  }
+
   function openRoster() {
     var team = loadTeam();
     var listed = Object.keys(team.reps).length;
     openSheet('<h3>Roster</h3>' +
       '<div class="card"><h2>Paste your team</h2>' +
       '<div class="hint">One name per line. Every rep then appears in the list from the start; his numbers fill in when he sends his code. ' + (listed ? listed + ' already listed.' : '') + '</div>' +
-      '<div class="field" style="margin-top:8px"><textarea id="rosterText" placeholder="Ahmed Ismael&#10;Sara Hassan&#10;Hany Tarek"></textarea></div>' +
+      '<div class="field" style="margin-top:8px"><textarea id="rosterText" placeholder="One name per line"></textarea></div>' +
       '<button class="btn" data-act="saveRoster">Save roster</button></div>' +
       '<div class="card"><h2>Or pick a file</h2>' +
       '<div class="hint">An Excel or CSV file with the names in the first column.</div>' +
@@ -322,6 +323,15 @@
     }
     if (act === 'openLink') { openLink(node.getAttribute('data-rep')); return; }
     if (act === 'linkRep') { linkRep(node.getAttribute('data-from'), node.getAttribute('data-to')); return; }
+    if (act === 'saveSetup') {
+      var st = $('#rosterText');
+      var list = String(st ? st.value : '').split(/\r?\n|،|;/).map(function (x) { return x.trim(); }).filter(Boolean);
+      markSetup();
+      if (!list.length) { closeSheet(); render(); return; }
+      addRosterNames(list);
+      return;
+    }
+    if (act === 'skipSetup') { markSetup(); closeSheet(); render(); return; }
     if (act === 'closeSheet') { closeSheet(); return; }
   }
 
@@ -364,7 +374,16 @@
     fb.readAsArrayBuffer(file);
   });
 
-  seedRoster();
+  var bootTeam = loadTeam();
+  if (!bootTeam.setupDone) {
+    var pre = '';
+    try {
+      var mm = (location.hash || '').match(/^#r=(.+)$/);
+      if (mm) pre = (JSON.parse(b64urlDecode(mm[1])) || []).join('\n');
+      if (pre) history.replaceState(null, '', location.pathname + location.search);
+    } catch (e) { pre = ''; }
+    openSetup(pre);
+  }
   render();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });

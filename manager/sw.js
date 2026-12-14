@@ -1,9 +1,9 @@
-var CACHE = 'kpis-manager-v3';
+var CACHE = 'kpis-manager-v4';
 var ASSETS = [
   './',
   './index.html',
-  './manager.css?v=3',
-  './app.js?v=3',
+  './manager.css?v=4',
+  './app.js?v=4',
   './manifest.webmanifest',
   './icon-192.png',
   './icon-512.png',
