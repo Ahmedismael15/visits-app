@@ -5,7 +5,7 @@
   var MONTHS_SHORT = ['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'];
   var GOAL_FREQ = 90;   // frequency (share of doctors who finished all their visits) turns green at 90% or above
   var GOAL_COV = 95;    // coverage (share of doctors seen at least once) turns green at 95% or above
-  var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '', started: 0, closedDays: {} };
+  var state = { doctors: [], visits: [], month: '', tab: 'home', dQuery: '', dFilter: 'all', lQuery: '', started: 0, closedDays: {}, repName: '' };
 
   function $(s, r) { return (r || document).querySelector(s); }
   function pad(n) { return String(n).padStart(2, '0'); }
@@ -21,7 +21,7 @@
   function barFill(p, goal) { var w = Math.min(100, Math.max(0, p)); return 'width:' + w + '%;' + (p >= (goal || GOAL_FREQ) ? 'background:var(--good)' : ''); }
 
   function save() {
-    try { localStorage.setItem(STORE, JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits, started: state.started ? 1 : 0 })); }
+    try { localStorage.setItem(STORE, JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits, started: state.started ? 1 : 0, repName: state.repName || '' })); }
     catch (e) { toast('Could not save on this device'); }
   }
   function load() {
@@ -30,6 +30,7 @@
       if (!raw) return false;
       var o = JSON.parse(raw);
       state.started = o.started ? 1 : 0;
+      state.repName = o.repName || '';
       state.doctors = (o.doctors || []).map(function (d) {
         return { id: d.id || uid(), name: d.name || '', speciality: d.speciality === 'gyn' ? 'gyn' : 'derm', target: Math.max(0, parseInt(d.target, 10) || 0) };
       });
@@ -356,6 +357,137 @@
       '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Close</button>');
   }
 
+  // ---- manager link: one code per rep, pasted on the manager's device, nothing leaves the phones ----
+  var TEAM = 'visits_team_v1';
+  function b64urlEncode(str) {
+    var bytes = new TextEncoder().encode(str), bin = '';
+    for (var i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+  function b64urlDecode(str) {
+    var t = String(str || '').replace(/-/g, '+').replace(/_/g, '/');
+    while (t.length % 4) t += '=';
+    var bin = atob(t), bytes = new Uint8Array(bin.length);
+    for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    return new TextDecoder().decode(bytes);
+  }
+  function buildShareCode() {
+    var map = doneMap(state.month);
+    var docs = state.doctors.map(function (d) { return [d.name, d.speciality === 'gyn' ? 'g' : 'd', d.target, map[d.id] || 0]; });
+    return 'MYKPIS1.' + b64urlEncode(JSON.stringify({ v: 1, n: state.repName, m: state.month, t: Date.now(), d: docs }));
+  }
+  function loadTeam() {
+    try { var raw = localStorage.getItem(TEAM); return raw ? JSON.parse(raw) : { reps: {} }; }
+    catch (e) { return { reps: {} }; }
+  }
+  function saveTeam(o) {
+    try { localStorage.setItem(TEAM, JSON.stringify(o)); } catch (e) { toast('Could not save the team on this device'); }
+  }
+  function repStats(rep) {
+    var total = rep.d.length, visited = 0, complete = 0, visits = 0;
+    rep.d.forEach(function (x) {
+      var t = x[2] || 0, done = x[3] || 0;
+      visits += done;
+      if (done > 0) visited++;
+      if (t > 0 && done >= t) complete++;
+    });
+    return { doctors: total, visited: visited, complete: complete, visits: visits,
+      cov: total ? Math.round(visited / total * 100) : 0, freq: total ? Math.round(complete / total * 100) : 0 };
+  }
+  function openNameSheet() {
+    openSheet('<h3>Your name</h3><div class="card">' +
+      '<div class="hint">Your manager sees this name next to your numbers. It is saved on this phone.</div>' +
+      '<div class="field" style="margin-top:8px"><label>Name</label><input id="repName" dir="auto" placeholder="Your name" value="' + esc(state.repName) + '"></div>' +
+      '<button class="btn" data-act="saveRepName">Save and share</button></div>' +
+      '<button class="btn ghost" data-act="closeSheet">Cancel</button>');
+  }
+  function openShare() {
+    if (!state.repName) { openNameSheet(); return; }
+    var s = stats(state.month);
+    openSheet('<h3>Share my month</h3>' +
+      '<div class="card"><h2>' + esc(state.repName) + ' · ' + esc(monthLabel(state.month)) + '</h2>' +
+      '<div class="statRow"><span>Doctors</span><b>' + s.doctors + '</b></div>' +
+      '<div class="statRow"><span>Visits</span><b>' + s.done + '</b></div>' +
+      '<div class="statRow"><span>Coverage</span><b style="color:' + mcolor(s.cov, GOAL_COV) + '">' + s.cov + '%</b></div>' +
+      '<div class="statRow"><span>Frequency</span><b style="color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.freq + '%</b></div></div>' +
+      '<div class="card"><h2>The code</h2>' +
+      '<div class="hint">Send this to your manager on WhatsApp. He pastes it into Team on his own phone.</div>' +
+      '<div class="field" style="margin-top:8px"><textarea id="shareCode" readonly style="min-height:96px;font-size:12px">' + esc(buildShareCode()) + '</textarea></div>' +
+      '<div class="inline"><button class="btn ghost" data-act="copyShare">Copy</button><button class="btn ghost" data-act="sendShare">Send</button></div></div>' +
+      '<button class="btn ghost" data-act="changeRepName">Change my name</button>' +
+      '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Close</button>');
+  }
+  function openTeam() {
+    var team = loadTeam(), keys = Object.keys(team.reps).sort(function (a, b) {
+      return String(team.reps[a].name).localeCompare(String(team.reps[b].name), 'ar');
+    });
+    var html = '<h3>Team</h3>';
+    html += '<div class="card"><h2>Add a rep</h2>' +
+      '<div class="hint">Paste the code a rep sends you. Pasting the same rep again updates his numbers.</div>' +
+      '<div class="field" style="margin-top:8px"><textarea id="teamText" placeholder="MYKPIS1.…"></textarea></div>' +
+      '<button class="btn" data-act="addTeam">Add to team</button></div>';
+    if (!keys.length) {
+      html += '<div class="card"><div class="empty">No reps yet. Paste a code above.</div></div>';
+    } else {
+      keys.forEach(function (k) {
+        var rep = team.reps[k], st = repStats(rep);
+        html += '<div class="card"><div class="row" data-act="openRep" data-rep="' + esc(k) + '" style="border-bottom:0;padding:0 0 6px">' +
+          '<div class="grow"><div class="nm">' + esc(rep.name) + '</div>' +
+          '<div class="sub">' + esc(monthLabel(rep.m || state.month)) + ' · ' + st.visits + (st.visits === 1 ? ' visit' : ' visits') + '</div></div>' +
+          '<span class="pill">▸</span></div>' +
+          '<div class="statRow"><span>Coverage</span><b style="color:' + mcolor(st.cov, GOAL_COV) + '">' + st.cov + '%</b></div>' +
+          '<div class="statRow"><span>Frequency</span><b style="color:' + mcolor(st.freq, GOAL_FREQ) + '">' + st.freq + '%</b></div>' +
+          '<div class="statRow"><span>Doctors</span><b>' + st.doctors + '</b></div></div>';
+      });
+    }
+    html += '<button class="btn ghost" data-act="closeSheet">Close</button>';
+    openSheet(html);
+  }
+  function openRep(key) {
+    var team = loadTeam(), rep = team.reps[key];
+    if (!rep) return;
+    var st = repStats(rep);
+    var html = '<h3 dir="auto">' + esc(rep.name) + '</h3>' +
+      '<div class="card"><h2>' + esc(monthLabel(rep.m || state.month)) + '</h2>' +
+      '<div class="statRow"><span>Coverage</span><b style="color:' + mcolor(st.cov, GOAL_COV) + '">' + st.cov + '% (' + st.visited + ' of ' + st.doctors + ')</b></div>' +
+      '<div class="statRow"><span>Frequency</span><b style="color:' + mcolor(st.freq, GOAL_FREQ) + '">' + st.freq + '% (' + st.complete + ' done)</b></div>' +
+      '<div class="statRow"><span>Visits</span><b>' + st.visits + '</b></div></div>' +
+      '<div class="card"><h2>Doctors</h2>';
+    var docs = rep.d.slice().sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'ar'); });
+    docs.forEach(function (x) {
+      var t = x[2] || 0, done = x[3] || 0;
+      html += '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '"><div class="grow"><div class="nm" dir="auto">' + esc(x[0]) + '</div>' +
+        '<div class="sub"><span class="tag ' + (x[1] === 'd' ? 'derm' : '') + '">' + (x[1] === 'd' ? 'Derma' : 'Gyna') + '</span></div></div>' +
+        '<span class="pill ' + (t > 0 && done >= t ? 'done' : (done === 0 ? 'none' : '')) + '">' + done + ' of ' + t + '</span></div>';
+    });
+    html += '</div><button class="btn ghost" data-act="openTeam">Back to team</button>' +
+      '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Close</button>';
+    openSheet(html);
+  }
+  function addTeamCodes(text) {
+    var codes = String(text || '').match(/MYKPIS1\.[A-Za-z0-9\-_]+/g) || [];
+    if (!codes.length) { toast('No team code found in that text'); return; }
+    var team = loadTeam(), added = 0, updated = 0, stale = 0;
+    codes.forEach(function (code) {
+      var obj = null;
+      try { obj = JSON.parse(b64urlDecode(code.slice(8))); } catch (e) { obj = null; }
+      if (!obj || !obj.n || !obj.d || !obj.d.length) return;
+      var key = String(obj.n).trim().toLowerCase();
+      var cur = team.reps[key];
+      if (cur && (cur.t || 0) > (obj.t || 0)) { stale++; return; }
+      if (cur) updated++; else added++;
+      team.reps[key] = { name: String(obj.n).trim(), m: obj.m || state.month, t: obj.t || Date.now(), d: obj.d };
+    });
+    if (!added && !updated && !stale) { toast('That code could not be read'); return; }
+    saveTeam(team);
+    openTeam();
+    var parts = [];
+    if (added) parts.push(added + ' added');
+    if (updated) parts.push(updated + ' updated');
+    if (stale) parts.push(stale + ' already newer');
+    toast('Team: ' + parts.join(' · '));
+  }
+
   function openSettings() {
     var data = JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits });
     var html = '<h3>Backup and import</h3>';
@@ -366,6 +498,10 @@
       '<div class="field" style="margin-top:8px"><textarea id="restoreText" placeholder=\'{"v":1,"doctors":[...],"visits":[...]}\'></textarea></div>' +
       '<button class="btn" data-act="restore">Restore</button>' +
       '<div class="hint" style="margin-top:8px">If the text is only a list of doctors, they are added to the ones you already have.</div></div>';
+    html += '<div class="card"><h2>Share with your manager</h2>' +
+      '<div class="hint">One code with your name and this month\'s numbers. He pastes it into Team on his phone. Nothing leaves the two phones.</div>' +
+      '<button class="btn" data-act="shareMonth" style="margin-top:10px">Share my month</button>' +
+      '<button class="btn ghost" data-act="openTeam" style="margin-top:8px">Team</button></div>';
     html += '<div class="card"><h2>Add your list</h2>' +
       '<div class="hint">Paste rows from Excel or a CSV, one doctor per line.</div>' +
       '<button class="btn" data-act="openImport" style="margin-top:10px">Import a list</button>' +
@@ -528,6 +664,23 @@
     if (act === 'addDoctor') { openAddDoctor(); return; }
     if (act === 'startEmpty') { state.started = 1; save(); state.tab = 'doctors'; render(); return; }
     if (act === 'openImport') { openImport(); return; }
+    if (act === 'shareMonth') { openShare(); return; }
+    if (act === 'openTeam') { openTeam(); return; }
+    if (act === 'saveRepName') {
+      var nm = (($('#repName') || {}).value || '').trim();
+      if (!nm) { toast('Type your name'); return; }
+      state.repName = nm; save(); openShare(); return;
+    }
+    if (act === 'changeRepName') { openNameSheet(); return; }
+    if (act === 'copyShare') { copyText(buildShareCode()); return; }
+    if (act === 'sendShare') {
+      var code = buildShareCode();
+      if (navigator.share) navigator.share({ title: 'My KPIs - ' + state.repName, text: code }).catch(function () {});
+      else copyText(code);
+      return;
+    }
+    if (act === 'addTeam') { var tt = $('#teamText'); addTeamCodes(tt ? tt.value : ''); return; }
+    if (act === 'openRep') { openRep(node.getAttribute('data-rep')); return; }
     if (act === 'openDays') { state.tab = 'days'; render(); window.scrollTo(0, 0); return; }
     if (act === 'toggleDay') { var dy = node.getAttribute('data-day'); state.closedDays[dy] = !state.closedDays[dy]; render(); return; }
     if (act === 'importGuide') { openGuide(); return; }
