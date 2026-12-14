@@ -1,7 +1,7 @@
 {
-  "name": "My KPIs — Manager",
-  "short_name": "KPIs Manager",
-  "description": "Team view for My KPIs: paste a rep's code to see his coverage and frequency",
+  "name": "DM KPIs",
+  "short_name": "DM KPIs",
+  "description": "Team view for DM KPIs: paste a rep's code to see his coverage and frequency",
   "lang": "en",
   "dir": "ltr",
   "start_url": "./",

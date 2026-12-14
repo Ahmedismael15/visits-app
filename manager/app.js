@@ -40,6 +40,20 @@
     try { localStorage.setItem(TEAM, JSON.stringify(o)); }
     catch (e) { toast('Could not save on this device'); }
   }
+  // the team the manager gave us, listed from the start
+  var DEFAULT_ROSTER = ['Ahmed Ismael', 'Ashrakat Mohamed', 'Rawan Amr', 'Ahmed Amr'];
+  function seedRoster() {
+    var team = loadTeam();
+    if (team.seeded) return;
+    DEFAULT_ROSTER.forEach(function (name) {
+      if (findRepKey(team, name)) return;
+      var key = normName(name);
+      if (!team.reps[key]) team.reps[key] = { name: name, m: '', t: 0, d: [] };
+    });
+    team.seeded = true;
+    saveTeam(team);
+  }
+
   function repStats(rep) {
     var total = rep.d.length, visited = 0, complete = 0, visits = 0, target = 0;
     rep.d.forEach(function (x) {
@@ -64,12 +78,19 @@
     t = t.replace(/[_.\-،,()\[\]]/g, ' ');
     return t.replace(/\s+/g, ' ').trim();
   }
+  function repAliases(rep) {
+    var list = (rep && rep.alias) || [];
+    return list.map(normName);
+  }
   function findRepKey(team, name) {
     var n = normName(name);
     if (!n) return null;
     var keys = Object.keys(team.reps);
     for (var i = 0; i < keys.length; i++) {
       if (normName(team.reps[keys[i]].name) === n) return keys[i];
+    }
+    for (var j = 0; j < keys.length; j++) {
+      if (repAliases(team.reps[keys[j]]).indexOf(n) >= 0) return keys[j];
     }
     var part = keys.filter(function (k) {
       var a = normName(team.reps[k].name);
@@ -93,6 +114,36 @@
     render();
     toast(added ? 'Roster: ' + added + ' added' : 'Roster: everyone is already listed');
   }
+  // a rep typed his name differently from the roster: fold his numbers into the right entry
+  function linkRep(fromKey, toKey) {
+    var team = loadTeam(), from = team.reps[fromKey], to = team.reps[toKey];
+    if (!from || !to || fromKey === toKey) return;
+    var alias = (to.alias || []).slice();
+    [from.name].concat(from.alias || []).forEach(function (a) {
+      if (a && normName(a) !== normName(to.name) && alias.indexOf(a) < 0) alias.push(a);
+    });
+    to.alias = alias;
+    if ((from.t || 0) > (to.t || 0) && from.d && from.d.length) { to.d = from.d; to.m = from.m; to.t = from.t; }
+    delete team.reps[fromKey];
+    saveTeam(team);
+    closeSheet();
+    render();
+    toast('Linked to ' + to.name);
+  }
+  function openLink(key) {
+    var team = loadTeam(), rep = team.reps[key];
+    if (!rep) return;
+    var others = Object.keys(team.reps).filter(function (k) { return k !== key; });
+    var html = '<h3>Link to a team member</h3>' +
+      '<div class="card"><div class="hint">Pick the name this code belongs to. The numbers move to that person and his name stops appearing twice.</div></div>';
+    others.forEach(function (k) {
+      var o = team.reps[k];
+      html += '<button class="btn ghost repBtn" data-act="linkRep" data-from="' + esc(key) + '" data-to="' + esc(k) + '">' + esc(o.name) + '</button>';
+    });
+    html += '<button class="btn ghost" data-act="closeSheet">Cancel</button>';
+    openSheet(html);
+  }
+
   function namesFromGrid(grid) {
     var out = [];
     grid.forEach(function (row) {
@@ -183,7 +234,11 @@
         '<div class="sub"><span class="tag ' + (x[1] === 'd' ? 'derm' : '') + '">' + (x[1] === 'd' ? 'Derma' : 'Gyna') + '</span></div></div>' +
         '<span class="pill ' + (t > 0 && done >= t ? 'done' : (done === 0 ? 'none' : '')) + '">' + done + ' of ' + t + '</span></div>';
     });
-    html += '</div><button class="btn ghost" data-act="closeSheet">Close</button>';
+    html += '</div>';
+    if (Object.keys(team.reps).length > 1) {
+      html += '<button class="btn ghost" data-act="openLink" data-rep="' + esc(key) + '">Wrong name? Link to a team member</button>';
+    }
+    html += '<button class="btn ghost" data-act="closeSheet">Close</button>';
     openSheet(html);
   }
 
@@ -214,8 +269,8 @@
       '<div class="heroCell"><div class="n">' + all.length + '</div><div class="l">' + (all.length === 1 ? 'rep' : 'reps') + '</div></div>' +
       '<div class="heroCell"><div class="n">' + totalVisits + '</div><div class="l">visits</div></div>' +
       '</div>' +
-      '<div class="statRow"><span>Average coverage</span><b style="color:' + mcolor(avgCov, GOAL_COV) + '">' + avgCov + '%</b></div>' +
-      '<div class="statRow"><span>Average frequency</span><b style="color:' + mcolor(avgFreq, GOAL_FREQ) + '">' + avgFreq + '%</b></div>' +
+      '<div class="statRow"><span>Average coverage</span><b' + (reported.length ? ' style="color:' + mcolor(avgCov, GOAL_COV) + '"' : ' class="muted"') + '>' + (reported.length ? avgCov + '%' : '—') + '</b></div>' +
+      '<div class="statRow"><span>Average frequency</span><b' + (reported.length ? ' style="color:' + mcolor(avgFreq, GOAL_FREQ) + '"' : ' class="muted"') + '>' + (reported.length ? avgFreq + '%' : '—') + '</b></div>' +
       '<div class="statRow"><span>Reported</span><b>' + reported.length + ' of ' + all.length + '</b></div></div>';
 
     if (reported.length) {
@@ -238,7 +293,6 @@
 
     if (waiting.length) {
       html += '<div class="sectionTitle"><i></i>Not reported yet (' + waiting.length + ')</div>';
-      waiting.sort(function (a, b) { return String(a.rep.name).localeCompare(String(b.rep.name), 'ar'); });
       waiting.forEach(function (r) {
         html += '<div class="card repCard" data-act="openRep" data-rep="' + esc(r.key) + '" style="padding:12px 14px">' +
           '<div class="row" style="border-bottom:0;padding:0">' +
@@ -266,6 +320,8 @@
       addRosterNames(names);
       return;
     }
+    if (act === 'openLink') { openLink(node.getAttribute('data-rep')); return; }
+    if (act === 'linkRep') { linkRep(node.getAttribute('data-from'), node.getAttribute('data-to')); return; }
     if (act === 'closeSheet') { closeSheet(); return; }
   }
 
@@ -308,6 +364,7 @@
     fb.readAsArrayBuffer(file);
   });
 
+  seedRoster();
   render();
   if ('serviceWorker' in navigator && location.protocol.indexOf('http') === 0) {
     window.addEventListener('load', function () { navigator.serviceWorker.register('sw.js').catch(function () {}); });
