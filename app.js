@@ -79,6 +79,13 @@
       '<div class="bar"><i style="' + barFill(cov, GOAL_COV) + '"></i></div>' +
       '<div class="s" style="margin-top:7px"><b style="color:' + mcolor(cov, GOAL_COV) + '">' + cov + '%</b> coverage</div></div>';
   }
+  var FREQ_HINT = 'Share of doctors who have had every visit their target asks for.';
+  function freqCard(s) {
+    return '<div class="card"><div class="ring">' + ring(s.freq, GOAL_FREQ) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.freq + '%</div>' +
+      '<div class="bigLbl">' + s.completed + ' of ' + s.doctors + ' doctors done</div></div></div>' +
+      '<div class="statRow"><span>Doctors at their target</span><b style="color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.completed + '</b></div>' +
+      '<div class="statRow"><span>Doctors still short</span><b>' + (s.doctors - s.completed) + '</b></div></div>';
+  }
   function viewHome() {
     var s = stats(state.month);
     var byId = {}; state.doctors.forEach(function (d) { byId[d.id] = d; });
@@ -88,6 +95,9 @@
     html += '<div class="card"><div class="ring">' + ring(s.cov, GOAL_COV) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov, GOAL_COV) + '">' + s.cov + '%</div>' +
       '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors visited</div></div></div>' +
       '<div class="legend"><span><i style="background:var(--brand)"></i>Visited</span><span><i style="background:var(--bad)"></i>Not visited (' + (s.doctors - s.visited) + ')</span></div></div>';
+    html += '<div class="sectionTitle alt"><i></i>Frequency</div>';
+    html += '<div class="hint" style="margin:-2px 2px 8px">' + FREQ_HINT + '</div>';
+    html += freqCard(s);
     html += '<div class="sectionTitle"><i></i>Your list</div>';
     html += '<div class="card"><div class="big"><span class="bigNum" style="font-size:36px">' + s.doctors + '</span><span class="bigOf">doctors</span></div>' +
       '<div class="statRow"><span>Gyna</span><b>' + s.gyn.docs + '</b></div>' +
@@ -173,11 +183,8 @@
       '<div class="mini"><div class="t">Derma</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
       '<div class="bar"><i style="' + barFill(dermCov, GOAL_COV) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(dermCov, GOAL_COV) + '">' + dermCov + '%</b> coverage</div></div></div>';
     html += '<div class="sectionTitle alt"><i></i>Frequency</div>';
-    html += '<div class="hint" style="margin:-2px 2px 8px">Share of doctors who have had every visit their target asks for.</div>';
-    html += '<div class="card"><div class="ring">' + ring(s.freq, GOAL_FREQ) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.freq + '%</div>' +
-      '<div class="bigLbl">' + s.completed + ' of ' + s.doctors + ' doctors done</div></div></div>' +
-      '<div class="statRow"><span>Doctors at their target</span><b style="color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.completed + '</b></div>' +
-      '<div class="statRow"><span>Doctors still short</span><b>' + (s.doctors - s.completed) + '</b></div></div>';
+    html += '<div class="hint" style="margin:-2px 2px 8px">' + FREQ_HINT + '</div>';
+    html += freqCard(s);
     html += '<div class="card"><h2>Each doctor\'s visits vs their target</h2>';
     var sorted = state.doctors.slice().sort(function (a, b) {
       var pa = a.target ? (map[a.id] || 0) / a.target : 1, pb = b.target ? (map[b.id] || 0) / b.target : 1;
