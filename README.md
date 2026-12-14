@@ -11,14 +11,14 @@ Open the GitHub Pages link in a browser, then:
 | File | What it does |
 | --- | --- |
 | `index.html` | Page structure |
-| `app.css` | Styling (dark theme, mobile first, light blue accent) |
+| `app.css` | Styling (dark theme, mobile first, light yellow accent) |
 | `app.js` | All the logic: doctors, visits, maths, backup |
 | `manifest.webmanifest` | Install metadata (name, icons, colours) |
 | `sw.js` | Service worker: caches every file so it opens offline |
 | `icon-*.png` | Icons |
 
 ## Colours
-Light blue (`#4F8EF7`) is the accent: numbers, rings, bars, buttons, the active tab and the month label. Green (`#34d399`) is a status colour only: a metric turns green when it reaches 90% or above. On the doctor list a blue left border and a pale blue name mark doctors already visited; red marks doctors not visited yet.
+Light yellow (`#FFE066`) is the accent: numbers, rings, bars, buttons, the active tab and the month label. Green (`#34d399`) is a status colour only, and each metric has its own threshold: coverage turns green at 95% or above, frequency (visits against target) at 90% or above. On the doctor list a yellow left border and a pale yellow name mark doctors already visited; red marks doctors not visited yet.
 
 ## Privacy
 No personal data lives in this repo: no doctor names, no numbers, no work content. The app stores everything in `localStorage` on the user's own device. The doctor list is loaded in the browser from a one-time seed link and is not stored here.
