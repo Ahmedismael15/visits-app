@@ -371,6 +371,29 @@
     for (var i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
     return new TextDecoder().decode(bytes);
   }
+  // short code: 9 digits of numbers + a check digit, no server needed
+  function luhnDigit(str) {
+    var sum = 0, dbl = true;
+    for (var i = str.length - 1; i >= 0; i--) {
+      var d = str.charCodeAt(i) - 48;
+      if (dbl) { d *= 2; if (d > 9) d -= 9; }
+      sum += d; dbl = !dbl;
+    }
+    return String((10 - (sum % 10)) % 10);
+  }
+  function shareDigits(m) {
+    var s = stats(m || state.month);
+    var parts = String(m || state.month || '').split('-');
+    var idx = (parseInt(parts[0], 10) - 2026) * 12 + (parseInt(parts[1], 10) - 1);
+    if (!isFinite(idx) || idx < 0) idx = 0;
+    if (idx > 63) idx = 63;
+    var cov = Math.max(0, Math.min(100, s.cov || 0));
+    var freq = Math.max(0, Math.min(100, s.freq || 0));
+    var vis = Math.max(0, Math.min(511, s.done || 0));
+    var n = (((idx * 128) + cov) * 128 + freq) * 512 + vis + 100000000;
+    var body = String(n);
+    return body + luhnDigit(body);
+  }
   function buildShareCode() {
     var map = doneMap(state.month);
     var docs = state.doctors.map(function (d) { return [d.name, d.speciality === 'gyn' ? 'g' : 'd', d.target, map[d.id] || 0]; });
@@ -410,10 +433,16 @@
       '<div class="statRow"><span>Visits</span><b>' + s.done + '</b></div>' +
       '<div class="statRow"><span>Coverage</span><b style="color:' + mcolor(s.cov, GOAL_COV) + '">' + s.cov + '%</b></div>' +
       '<div class="statRow"><span>Frequency</span><b style="color:' + mcolor(s.freq, GOAL_FREQ) + '">' + s.freq + '%</b></div></div>' +
-      '<div class="card"><h2>The code</h2>' +
-      '<div class="hint">Send this to your manager on WhatsApp. He pastes it into Team on his own phone.</div>' +
+      '<div class="card"><h2>Your code</h2>' +
+      '<div class="hint">Send these 10 digits to your manager on WhatsApp. He pastes them into Team on his own phone.</div>' +
+      '<div class="codeBig" id="shareDigits">' + esc(shareDigits(state.month)) + '</div>' +
+      '<div class="inline"><button class="btn ghost" data-act="copyShare">Copy</button><button class="btn ghost" data-act="sendShare">Send</button></div>' +
+      '<div class="hint" style="margin-top:10px">The short code carries your coverage, frequency and visits. It does not carry your doctor list.</div></div>' +
+      '<div class="card" id="fullCodeCard" hidden><h2>The full code</h2>' +
+      '<div class="hint">This one includes every doctor. It is long, so send it only when your manager asks for the doctor detail.</div>' +
       '<div class="field" style="margin-top:8px"><textarea id="shareCode" readonly style="min-height:96px;font-size:12px">' + esc(buildShareCode()) + '</textarea></div>' +
-      '<div class="inline"><button class="btn ghost" data-act="copyShare">Copy</button><button class="btn ghost" data-act="sendShare">Send</button></div></div>' +
+      '<div class="inline"><button class="btn ghost" data-act="copyFull">Copy</button><button class="btn ghost" data-act="sendFull">Send</button></div></div>' +
+      '<button class="btn ghost" data-act="showFull">Send the full code with my doctor list</button>' +
       '<button class="btn ghost" data-act="changeRepName">Change my name</button>' +
       '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Close</button>');
   }
@@ -672,11 +701,19 @@
       state.repName = nm; save(); openShare(); return;
     }
     if (act === 'changeRepName') { openNameSheet(); return; }
-    if (act === 'copyShare') { copyText(buildShareCode()); return; }
+    if (act === 'copyShare') { copyText(shareDigits(state.month)); return; }
     if (act === 'sendShare') {
-      var code = buildShareCode();
+      var code = shareDigits(state.month);
       if (navigator.share) navigator.share({ title: 'My KPIs - ' + state.repName, text: code }).catch(function () {});
       else copyText(code);
+      return;
+    }
+    if (act === 'showFull') { var fc = $('#fullCodeCard'); if (fc) fc.hidden = false; node.hidden = true; return; }
+    if (act === 'copyFull') { copyText(buildShareCode()); return; }
+    if (act === 'sendFull') {
+      var full = buildShareCode();
+      if (navigator.share) navigator.share({ title: 'My KPIs - ' + state.repName, text: full }).catch(function () {});
+      else copyText(full);
       return;
     }
     if (act === 'addTeam') { var tt = $('#teamText'); addTeamCodes(tt ? tt.value : ''); return; }

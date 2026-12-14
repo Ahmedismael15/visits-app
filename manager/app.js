@@ -41,6 +41,10 @@
     catch (e) { toast('Could not save on this device'); }
   }
   function repStats(rep) {
+    if (!rep.d.length && rep.s) {
+      return { doctors: 0, visited: 0, complete: 0, visits: rep.s.visits || 0, target: 0,
+        cov: rep.s.cov || 0, freq: rep.s.freq || 0, summary: true };
+    }
     var total = rep.d.length, visited = 0, complete = 0, visits = 0, target = 0;
     rep.d.forEach(function (x) {
       var t = x[2] || 0, done = x[3] || 0;
@@ -109,7 +113,7 @@
       if (a && normName(a) !== normName(to.name) && alias.indexOf(a) < 0) alias.push(a);
     });
     to.alias = alias;
-    if ((from.t || 0) > (to.t || 0) && from.d && from.d.length) { to.d = from.d; to.m = from.m; to.t = from.t; }
+    if ((from.t || 0) > (to.t || 0) && ((from.d && from.d.length) || from.s)) { to.d = from.d || []; to.m = from.m; to.t = from.t; to.s = from.s || null; }
     delete team.reps[fromKey];
     saveTeam(team);
     closeSheet();
@@ -185,7 +189,72 @@
     return xlsxPromise;
   }
 
+  // short code from the rep app: 9 digits of numbers plus a check digit
+  function luhnOk(str) {
+    var sum = 0, dbl = false;
+    for (var i = str.length - 1; i >= 0; i--) {
+      var d = str.charCodeAt(i) - 48;
+      if (dbl) { d *= 2; if (d > 9) d -= 9; }
+      sum += d; dbl = !dbl;
+    }
+    return sum % 10 === 0;
+  }
+  function parseShortCode(str) {
+    if (!/^\d{10}$/.test(str) || !luhnOk(str)) return null;
+    var n = parseInt(str.slice(0, 9), 10) - 100000000;
+    if (!(n >= 0)) return null;
+    var vis = n % 512; n = (n - vis) / 512;
+    var freq = n % 128; n = (n - freq) / 128;
+    var cov = n % 128; n = (n - cov) / 128;
+    var idx = n;
+    if (cov > 100 || freq > 100 || idx < 0 || idx > 63) return null;
+    var y = 2026 + Math.floor(idx / 12), mo = (idx % 12) + 1;
+    return { m: y + '-' + (mo < 10 ? '0' : '') + mo, cov: cov, freq: freq, visits: vis };
+  }
+  var pendingSummary = null;
+  function askWho(sum) {
+    pendingSummary = sum;
+    var team = loadTeam();
+    var keys = Object.keys(team.reps);
+    var html = '<h3>Who sent this code?</h3>' +
+      '<div class="card"><div class="hint">' + esc(monthLabel(sum.m)) + ' · coverage ' + sum.cov + '% · frequency ' + sum.freq + '% · ' + sum.visits + (sum.visits === 1 ? ' visit' : ' visits') +
+      '. The short code does not carry a name, so pick the rep it came from.</div></div>';
+    if (keys.length) {
+      keys.forEach(function (k) {
+        html += '<button class="btn ghost repBtn" data-act="pickRep" data-key="' + esc(k) + '">' + esc(team.reps[k].name) + '</button>';
+      });
+    } else {
+      html += '<div class="card"><div class="field"><label>Rep name</label><input id="newRepName" dir="auto" placeholder="Name"></div>' +
+        '<button class="btn" data-act="pickNewRep">Save</button></div>';
+    }
+    html += '<button class="btn ghost" data-act="closeSheet">Cancel</button>';
+    openSheet(html);
+  }
+  function applySummary(key, name) {
+    var sum = pendingSummary;
+    if (!sum) { closeSheet(); return; }
+    var team = loadTeam();
+    var cur = team.reps[key];
+    if (cur && cur.m && cur.m > sum.m) { toast('Already newer on this phone'); closeSheet(); return; }
+    var hadList = !!(cur && cur.d && cur.d.length);
+    team.reps[key] = { name: name, m: sum.m, t: Date.now(), d: [], s: { cov: sum.cov, freq: sum.freq, visits: sum.visits } };
+    pendingSummary = null;
+    saveTeam(team);
+    closeSheet();
+    render();
+    toast(hadList ? 'Saved for ' + name + ' · doctor list replaced' : 'Saved for ' + name);
+  }
+
   function addCodes(text) {
+    var raw = String(text || '');
+    if (!/MYKPIS1\./.test(raw)) {
+      var nums = raw.match(/\d{10}/g) || [];
+      for (var i = 0; i < nums.length; i++) {
+        var sum = parseShortCode(nums[i]);
+        if (sum) { askWho(sum); return; }
+      }
+      if (nums.length) { toast('That number is not a valid code'); return; }
+    }
     var codes = String(text || '').match(/MYKPIS1\.[A-Za-z0-9\-_]+/g) || [];
     if (!codes.length) { toast('No team code found in that text'); return; }
     var team = loadTeam(), added = 0, updated = 0, stale = 0;
@@ -196,7 +265,7 @@
       var found = findRepKey(team, obj.n);
       var key = found || String(obj.n).trim().toLowerCase();
       var cur = team.reps[key];
-      if (cur && (cur.t || 0) > (obj.t || 0)) { stale++; return; }
+      if (cur && cur.m && obj.m && cur.m > obj.m) { stale++; return; }
       if (cur && cur.d && cur.d.length) updated++; else added++;
       team.reps[key] = { name: cur ? cur.name : String(obj.n).trim(), m: obj.m || '', t: obj.t || Date.now(), d: obj.d };
     });
@@ -225,19 +294,19 @@
     var st = repStats(rep);
     var html = '<h3 dir="auto">' + esc(rep.name) + '</h3>' +
       '<div class="card"><h2>' + esc(monthLabel(rep.m)) + '</h2>' +
-      '<div class="statRow"><span>Coverage</span><b style="color:' + mcolor(st.cov, GOAL_COV) + '">' + st.cov + '% (' + st.visited + ' of ' + st.doctors + ')</b></div>' +
-      '<div class="statRow"><span>Frequency</span><b style="color:' + mcolor(st.freq, GOAL_FREQ) + '">' + st.freq + '% (' + st.complete + ' done)</b></div>' +
+      '<div class="statRow"><span>Coverage</span><b style="color:' + mcolor(st.cov, GOAL_COV) + '">' + st.cov + '%' + (st.summary ? '' : ' (' + st.visited + ' of ' + st.doctors + ')') + '</b></div>' +
+      '<div class="statRow"><span>Frequency</span><b style="color:' + mcolor(st.freq, GOAL_FREQ) + '">' + st.freq + '%' + (st.summary ? '' : ' (' + st.complete + ' done)') + '</b></div>' +
       '<div class="statRow"><span>Visits</span><b>' + st.visits + '</b></div>' +
-      '<div class="statRow"><span>Target</span><b>' + st.target + '</b></div></div>' +
-      '<div class="card"><h2>Doctors</h2>';
+      (st.summary ? '' : '<div class="statRow"><span>Target</span><b>' + st.target + '</b></div>') + '</div>' +
+      (st.summary ? '<div class="card"><div class="hint">He sent the short code, so the doctor list is not included. Ask him for the full code if you need to see every doctor.</div></div>' : '<div class="card"><h2>Doctors</h2>');
     rep.d.slice().sort(function (a, b) { return String(a[0]).localeCompare(String(b[0]), 'ar'); }).forEach(function (x) {
       var t = x[2] || 0, done = x[3] || 0;
       html += '<div class="row ' + (done > 0 ? 'st-ok' : 'st-none') + '"><div class="grow"><div class="nm" dir="auto">' + esc(x[0]) + '</div>' +
         '<div class="sub"><span class="tag ' + (x[1] === 'd' ? 'derm' : '') + '">' + (x[1] === 'd' ? 'Derma' : 'Gyna') + '</span></div></div>' +
         '<span class="pill ' + (t > 0 && done >= t ? 'done' : (done === 0 ? 'none' : '')) + '">' + done + ' of ' + t + '</span></div>';
     });
-    html += '</div>';
-    if (Object.keys(team.reps).length > 1) {
+    if (!st.summary) html += '</div>';
+    if (!st.summary && Object.keys(team.reps).length > 1) {
       html += '<button class="btn ghost" data-act="openLink" data-rep="' + esc(key) + '">Wrong name? Link to a team member</button>';
     }
     html += '<button class="btn ghost" data-act="closeSheet">Close</button>';
@@ -256,7 +325,7 @@
         '<button class="btn ghost" data-act="openAdd" style="margin-top:8px">Paste a rep code</button></div>';
       return;
     }
-    var all = keys.map(function (k) { return { key: k, rep: team.reps[k], st: repStats(team.reps[k]), has: !!(team.reps[k].d && team.reps[k].d.length) }; });
+    var all = keys.map(function (k) { var rp = team.reps[k]; return { key: k, rep: rp, st: repStats(rp), has: !!((rp.d && rp.d.length) || rp.s) }; });
     var reported = all.filter(function (r) { return r.has; });
     var waiting = all.filter(function (r) { return !r.has; });
     var totalVisits = 0, covSum = 0, freqSum = 0, months = {};
@@ -282,7 +351,7 @@
         html += '<div class="card repCard" data-act="openRep" data-rep="' + esc(r.key) + '">' +
           '<div class="row" style="border-bottom:0;padding:0">' +
           '<div class="grow"><div class="nm" style="font-size:16px">' + esc(r.rep.name) + '</div>' +
-          '<div class="sub">' + esc(monthLabel(r.rep.m)) + ' · ' + r.st.visits + (r.st.visits === 1 ? ' visit' : ' visits') + ' · ' + r.st.doctors + ' doctors</div></div>' +
+          '<div class="sub">' + esc(monthLabel(r.rep.m)) + ' · ' + r.st.visits + (r.st.visits === 1 ? ' visit' : ' visits') + (r.st.summary ? ' · short code' : ' · ' + r.st.doctors + ' doctors') + '</div></div>' +
           '<span class="pill">▸</span></div>' +
           '<div class="metricRow">' +
           '<div class="metric"><div class="t">Coverage</div><div class="v" style="color:' + mcolor(r.st.cov, GOAL_COV) + '">' + r.st.cov + '%</div>' +
@@ -333,6 +402,19 @@
       return;
     }
     if (act === 'skipSetup') { markSetup(); closeSheet(); render(); return; }
+    if (act === 'pickRep') {
+      var pk = node.getAttribute('data-key');
+      var tm = loadTeam();
+      applySummary(pk, (tm.reps[pk] || {}).name || pk);
+      return;
+    }
+    if (act === 'pickNewRep') {
+      var nn = (($('#newRepName') || {}).value || '').trim();
+      if (!nn) { toast('Type a name'); return; }
+      var team2 = loadTeam(), existing = findRepKey(team2, nn);
+      applySummary(existing || normName(nn) || nn.toLowerCase(), nn);
+      return;
+    }
     if (act === 'closeSheet') { closeSheet(); return; }
   }
 
