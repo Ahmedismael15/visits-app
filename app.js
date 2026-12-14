@@ -150,7 +150,8 @@
     list.sort(function (a, b) { return a.name.localeCompare(b.name, 'ar'); });
     var html = '<input class="search" id="dSearch" placeholder="Search by name…" value="' + esc(state.dQuery) + '">';
     html += '<div class="chips">' + chip('all', 'All (' + s.doctors + ')') + chip('done', '✓ Visited (' + s.visited + ')') + chip('none', '✕ Not visited (' + (s.doctors - s.visited) + ')', 'bad') + '</div>';
-    html += '<button class="btn ghost" data-act="addDoctor" style="margin-bottom:12px">＋ Add doctor</button>';
+    html += '<button class="btn ghost" data-act="addDoctor" style="margin-bottom:8px">＋ Add doctor</button>';
+    html += '<button class="btn ghost" data-act="openImport" style="margin-bottom:12px">⇪ Import list</button>';
     html += '<div class="listCard">';
     if (!list.length) html += '<div class="empty">No matches</div>';
     else list.forEach(function (d) { html += doctorRow(d, map, 'list'); });
@@ -263,6 +264,36 @@
       '<button class="btn ghost" data-act="closeSheet">Close</button>');
   }
 
+  function openImport() {
+    openSheet('<h3>Import your list</h3>' +
+      '<div class="card"><h2>Paste from Excel or a CSV</h2>' +
+      '<div class="hint">Copy your rows and paste them here. One doctor per line: name, speciality (Gyna or Derma), target visits. A header row is fine.</div>' +
+      '<div class="field" style="margin-top:8px"><textarea id="impText" placeholder="Dr Ahmed Ali,Gyna,2&#10;Dr Sara Hassan,Derma,1"></textarea></div>' +
+      '<button class="btn" data-act="importRows">Add these doctors</button></div>' +
+      '<div class="card"><h2>Or pick a CSV file</h2>' +
+      '<div class="hint">Choose a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
+      '<input id="impFile" type="file" accept=".csv,text/csv,text/plain" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
+      '<button class="btn ghost" data-act="importGuide">How to add your list</button>' +
+      '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Cancel</button>');
+  }
+
+  function openGuide() {
+    openSheet('<h3>How to add your list</h3>' +
+      '<div class="card"><h2>Before you start</h2>' +
+      '<div class="hint">You need one row per doctor with three things: the name, the speciality (Gyna or Derma), and the target number of visits per month (1, 2, 3…).</div></div>' +
+      '<div class="card"><h2>From Excel or Google Sheets</h2>' +
+      '<div class="hint" style="margin-bottom:8px"><b>1.</b> Open your list and put it in three columns: name, speciality, target.</div>' +
+      '<div class="hint" style="margin-bottom:8px"><b>2.</b> Select the rows you want (a header row is fine) and copy them.</div>' +
+      '<div class="hint" style="margin-bottom:8px"><b>3.</b> Open Doctors → Import list, paste into the box, and tap Add these doctors.</div>' +
+      '<div class="hint"><b>4.</b> Check the count in the message, then open any doctor to fix a name, speciality or target.</div></div>' +
+      '<div class="card"><h2>From a CSV file</h2>' +
+      '<div class="hint">Same three columns, saved as .csv. On the import screen tap the file box, pick the file, then check the rows and tap Add these doctors.</div></div>' +
+      '<div class="card"><h2>What it will not do</h2>' +
+      '<div class="hint">Importing only adds. It never deletes a doctor or a visit you already have, and a doctor already in your list is skipped by name. Everything stays on this phone.</div></div>' +
+      '<button class="btn" data-act="openImport">Open the import screen</button>' +
+      '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Close</button>');
+  }
+
   function openSettings() {
     var data = JSON.stringify({ v: 1, doctors: state.doctors, visits: state.visits });
     var html = '<h3>Backup and import</h3>';
@@ -273,6 +304,10 @@
       '<div class="field" style="margin-top:8px"><textarea id="restoreText" placeholder=\'{"v":1,"doctors":[...],"visits":[...]}\'></textarea></div>' +
       '<button class="btn" data-act="restore">Restore</button>' +
       '<div class="hint" style="margin-top:8px">If the text is only a list of doctors, they are added to the ones you already have.</div></div>';
+    html += '<div class="card"><h2>Add your list</h2>' +
+      '<div class="hint">Paste rows from Excel or a CSV, one doctor per line.</div>' +
+      '<button class="btn" data-act="openImport" style="margin-top:10px">Import a list</button>' +
+      '<button class="btn ghost" data-act="importGuide" style="margin-top:8px">How to add your list</button></div>';
     html += '<div class="card"><h2>Data</h2>' +
       '<div class="statRow"><span>Doctors</span><b>' + state.doctors.length + '</b></div>' +
       '<div class="statRow"><span>Visits logged</span><b>' + state.visits.length + '</b></div>' +
@@ -296,6 +331,28 @@
   function mapDoctor(d) {
     if (typeof d === 'string') return { id: uid(), name: d, speciality: 'gyn', target: 1 };
     return { id: d.id || uid(), name: String(d.name || '').trim(), speciality: (d.speciality === 'gyn' || d.speciality === 'derm') ? d.speciality : specFromRaw(d.speciality), target: Math.max(0, parseInt(d.target, 10) || 0) };
+  }
+
+  // a pasted Excel or CSV list: one doctor per line, any order of name / speciality / target
+  function parseList(text) {
+    var rows = [], lines = String(text || '').split(/\r?\n/), first = true;
+    lines.forEach(function (line) {
+      if (!line.trim()) return;
+      var cells = line.split(/\t|,|،|;/).map(function (x) { return x.trim(); }).filter(function (x) { return x !== ''; });
+      if (!cells.length) return;
+      if (first) {
+        first = false;
+        if (/^(name|doctor|doctors|clinic|speciality|specialty|specialization|target|visits)/i.test(cells[0])) return;
+      }
+      var name = cells[0], spec = '', target = 1, gotTarget = false;
+      cells.slice(1).forEach(function (c) {
+        if (/^\d+$/.test(c)) { if (!gotTarget) { target = parseInt(c, 10); gotTarget = true; } }
+        else if (!spec && /gyn|derm|نس|جلد/i.test(c)) spec = c;
+      });
+      if (!name || /^\d+$/.test(name)) return;
+      rows.push({ name: name, speciality: specFromRaw(spec || cells[1] || ''), target: Math.max(1, target) });
+    });
+    return rows;
   }
 
   function parseImport(text) {
@@ -356,6 +413,24 @@
     if (act === 'log') { logVisit(id); return; }
     if (act === 'openDoctor') { openDoctor(id); return; }
     if (act === 'addDoctor') { openAddDoctor(); return; }
+    if (act === 'openImport') { openImport(); return; }
+    if (act === 'importGuide') { openGuide(); return; }
+    if (act === 'importRows') {
+      var ta = $('#impText');
+      if (!ta) return;
+      var rows = parseList(ta.value);
+      if (!rows.length) { toast('No rows found: put one doctor on each line'); return; }
+      var known = {}; state.doctors.forEach(function (d) { known[String(d.name).trim().toLowerCase()] = 1; });
+      var added = 0, dup = 0;
+      rows.forEach(function (r) {
+        var k = r.name.trim().toLowerCase();
+        if (known[k]) { dup++; return; }
+        known[k] = 1; state.doctors.push({ id: uid(), name: r.name, speciality: r.speciality, target: r.target }); added++;
+      });
+      save(); closeSheet(); render();
+      toast('Added ' + added + ' doctors' + (dup ? ' · ' + dup + ' already in your list' : ''));
+      return;
+    }
     if (act === 'filter') { state.dFilter = node.getAttribute('data-f'); render(); return; }
     if (act === 'createDoctor') {
       var name = ($('#nName') || {}).value || '';
@@ -412,6 +487,15 @@
     if (!node) return;
     if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') return;
     onAction(node.getAttribute('data-act'), node);
+  });
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'impFile' || !e.target.files || !e.target.files[0]) return;
+    var fr = new FileReader();
+    fr.onload = function () {
+      var box = $('#impText');
+      if (box) { box.value = String(fr.result || ''); toast('File read: check the rows, then tap Add these doctors'); }
+    };
+    fr.readAsText(e.target.files[0]);
   });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'lSearch') { state.lQuery = e.target.value; render(); refocus('lSearch'); }
