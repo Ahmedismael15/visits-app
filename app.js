@@ -167,7 +167,7 @@
     var s = stats(state.month), map = doneMap(state.month);
     var gynCov = pctOf(s.gyn.visited, s.gyn.docs), dermCov = pctOf(s.derm.visited, s.derm.docs);
     var html = '';
-    html += '<div class="sectionTitle"><i></i>Coverage — how many doctors you have seen</div>';
+    html += '<div class="sectionTitle"><i></i>Coverage</div>';
     html += '<div class="card"><div class="ring">' + ring(s.cov, GOAL_COV) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.cov, GOAL_COV) + '">' + s.cov + '%</div>' +
       '<div class="bigLbl">' + s.visited + ' of ' + s.doctors + ' doctors</div></div></div>' +
       '<div class="statRow"><span>Visited</span><b style="color:var(--brand)">' + s.visited + '</b></div>' +
@@ -176,7 +176,7 @@
       '<div class="bar"><i style="' + barFill(gynCov, GOAL_COV) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(gynCov, GOAL_COV) + '">' + gynCov + '%</b> coverage</div></div>' +
       '<div class="mini"><div class="t">Derma</div><div class="v">' + s.derm.visited + ' <span style="font-size:14px;color:var(--muted)">/ ' + s.derm.docs + '</span></div>' +
       '<div class="bar"><i style="' + barFill(dermCov, GOAL_COV) + '"></i></div><div class="s" style="margin-top:7px"><b style="color:' + mcolor(dermCov, GOAL_COV) + '">' + dermCov + '%</b> coverage</div></div></div>';
-    html += '<div class="sectionTitle alt"><i></i>Frequency — how many times you visited</div>';
+    html += '<div class="sectionTitle alt"><i></i>Frequency</div>';
     html += '<div class="card"><div class="ring">' + ring(s.pct) + '<div><div class="bigNum" style="font-size:36px;color:' + mcolor(s.pct) + '">' + s.done + '</div>' +
       '<div class="bigLbl">of ' + s.target + ' visits · ' + s.pct + '%</div></div></div>' +
       '<div class="statRow"><span>Visits logged</span><b>' + s.done + '</b></div>' +
