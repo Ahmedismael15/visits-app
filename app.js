@@ -206,9 +206,9 @@
       '<div class="field" style="margin-top:10px"><label>Paste from Excel or a CSV</label>' +
       '<textarea id="impText" placeholder="Dr Ahmed Ali,Gyna,2&#10;Dr Sara Hassan,Derma,1"></textarea></div>' +
       '<button class="btn" data-act="importRows">Add these doctors</button></div>' +
-      '<div class="card"><h2>Or pick a CSV file</h2>' +
-      '<div class="hint">Choose a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
-      '<input id="impFile" type="file" accept=".csv,text/csv,text/plain" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
+      '<div class="card"><h2>Or pick a file</h2>' +
+      '<div class="hint">Choose an Excel file (.xlsx) or a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
+      '<input id="impFile" type="file" accept=".csv,.xlsx,.xls,.xlsm,.ods,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
       '<button class="btn ghost" data-act="importGuide">How to add your list</button>' +
       '<button class="btn ghost" data-act="startEmpty" style="margin-top:8px">Start with an empty list</button>' +
       '<div class="hint" style="margin:10px 2px 0">Starting empty lets you add one doctor at a time from the Doctors tab.</div>';
@@ -285,12 +285,12 @@
   function openImport() {
     openSheet('<h3>Import your list</h3>' +
       '<div class="card"><h2>Paste from Excel or a CSV</h2>' +
-      '<div class="hint">Copy your rows and paste them here. One doctor per line: name, speciality (Gyna or Derma), target visits. A header row is fine.</div>' +
+      '<div class="hint">Copy your rows and paste them here, or pick an Excel or CSV file below. One doctor per line: name, speciality (Gyna or Derma), target visits. A header row is fine.</div>' +
       '<div class="field" style="margin-top:8px"><textarea id="impText" placeholder="Dr Ahmed Ali,Gyna,2&#10;Dr Sara Hassan,Derma,1"></textarea></div>' +
       '<button class="btn" data-act="importRows">Add these doctors</button></div>' +
-      '<div class="card"><h2>Or pick a CSV file</h2>' +
-      '<div class="hint">Choose a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
-      '<input id="impFile" type="file" accept=".csv,text/csv,text/plain" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
+      '<div class="card"><h2>Or pick a file</h2>' +
+      '<div class="hint">Choose an Excel file (.xlsx) or a .csv saved on your phone. Its rows go into the box above so you can check them first.</div>' +
+      '<input id="impFile" type="file" accept=".csv,.xlsx,.xls,.xlsm,.ods,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel" style="margin-top:8px;width:100%;color:var(--ink);font:inherit"></div>' +
       '<button class="btn ghost" data-act="importGuide">How to add your list</button>' +
       '<button class="btn ghost" data-act="closeSheet" style="margin-top:8px">Cancel</button>');
   }
@@ -304,8 +304,8 @@
       '<div class="hint" style="margin-bottom:8px"><b>2.</b> Select the rows you want (a header row is fine) and copy them.</div>' +
       '<div class="hint" style="margin-bottom:8px"><b>3.</b> Open Doctors → Import list, paste into the box, and tap Add these doctors.</div>' +
       '<div class="hint"><b>4.</b> Check the count in the message, then open any doctor to fix a name, speciality or target.</div></div>' +
-      '<div class="card"><h2>From a CSV file</h2>' +
-      '<div class="hint">Same three columns, saved as .csv. On the import screen tap the file box, pick the file, then check the rows and tap Add these doctors.</div></div>' +
+      '<div class="card"><h2>From a file</h2>' +
+      '<div class="hint">Same three columns saved as .xlsx or .csv. On the import screen tap the file box, pick the file, then check the rows and tap Add these doctors. For an Excel file the first sheet is read.</div></div>' +
       '<div class="card"><h2>What it will not do</h2>' +
       '<div class="hint">Importing only adds. It never deletes a doctor or a visit you already have, and a doctor already in your list is skipped by name. Everything stays on this phone.</div></div>' +
       '<button class="btn" data-act="openImport">Open the import screen</button>' +
@@ -509,14 +509,49 @@
     if (node.tagName === 'INPUT' || node.tagName === 'TEXTAREA') return;
     onAction(node.getAttribute('data-act'), node);
   });
+  // the spreadsheet reader is bundled with the app (SheetJS, Apache-2.0) and only loaded when an Excel file is picked
+  var xlsxPromise = null;
+  function loadXlsx() {
+    if (window.XLSX) return Promise.resolve(true);
+    if (xlsxPromise) return xlsxPromise;
+    xlsxPromise = new Promise(function (done) {
+      var s = document.createElement('script');
+      s.src = 'xlsx.full.min.js?v=1';
+      s.onload = function () { done(!!window.XLSX); };
+      s.onerror = function () { done(false); };
+      document.head.appendChild(s);
+    });
+    return xlsxPromise;
+  }
+
+  function fillImportBox(text) {
+    var box = $('#impText');
+    if (!box) return;
+    box.value = text;
+    toast('File read: check the rows, then tap Add these doctors');
+  }
+
   document.addEventListener('change', function (e) {
     if (e.target.id !== 'impFile' || !e.target.files || !e.target.files[0]) return;
-    var fr = new FileReader();
-    fr.onload = function () {
-      var box = $('#impText');
-      if (box) { box.value = String(fr.result || ''); toast('File read: check the rows, then tap Add these doctors'); }
-    };
-    fr.readAsText(e.target.files[0]);
+    var file = e.target.files[0], name = String(file.name || '').toLowerCase();
+    if (!/\.(xlsx|xlsm|xls|ods)$/.test(name)) {
+      var fr = new FileReader();
+      fr.onload = function () { fillImportBox(String(fr.result || '')); };
+      fr.readAsText(file);
+      return;
+    }
+    loadXlsx().then(function (ok) {
+      if (!ok) { toast('Could not open the spreadsheet reader'); return; }
+      var fb = new FileReader();
+      fb.onload = function () {
+        try {
+          var wb = XLSX.read(new Uint8Array(fb.result), { type: 'array' });
+          var sheet = wb.Sheets[wb.SheetNames[0]];
+          fillImportBox(XLSX.utils.sheet_to_csv(sheet, { blankrows: false }));
+        } catch (err) { toast('Could not read that spreadsheet'); }
+      };
+      fb.readAsArrayBuffer(file);
+    });
   });
   document.addEventListener('input', function (e) {
     if (e.target.id === 'lSearch') { state.lQuery = e.target.value; render(); refocus('lSearch'); }

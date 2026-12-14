@@ -15,6 +15,7 @@ Open the GitHub Pages link in a browser, then:
 | `app.js` | All the logic: doctors, visits, maths, backup |
 | `manifest.webmanifest` | Install metadata (name, icons, colours) |
 | `sw.js` | Service worker: caches every file so it opens offline |
+| `xlsx.full.min.js` | Bundled spreadsheet reader (SheetJS, Apache-2.0) so Excel files can be imported; licence text in `xlsx-LICENSE.txt` |
 | `icon-*.png` | Icons |
 
 ## Colours
